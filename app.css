@@ -210,3 +210,14 @@ input.sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:
 input.sw:checked{background:var(--ok)}
 input.sw:checked::after{transform:translateX(20px)}
 input.sw:disabled{opacity:.45;cursor:default}
+/* แอนิเมชันหน้าแรก */
+.hero.anim{display:block;padding:10px 10px 14px}
+.hero.anim .hrow{display:flex;gap:12px;align-items:center;padding:10px 6px 0}
+.scene{position:relative;border-radius:14px;overflow:hidden;background:var(--card2)}
+.scene video,.scene canvas{display:block;width:100%;aspect-ratio:12/5;object-fit:cover}
+.scene canvas{position:absolute;inset:0;height:100%;pointer-events:none}
+.scene.off{background:none;min-height:44px;display:flex;align-items:center;padding:0 48px 0 6px}
+.gear{position:absolute;top:6px;right:6px;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:0;background:light-dark(#ffffffd9,#0a2540cc);color:var(--ink);display:grid;place-items:center;box-shadow:0 1px 4px #0003}
+.gear::after{content:'';position:absolute;inset:-4px}
+.gear svg{width:19px;height:19px}
+.chip[aria-pressed]{border:0;cursor:pointer}
