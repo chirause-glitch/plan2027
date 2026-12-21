@@ -16,6 +16,25 @@ const PETS = ['cat-face','dog-face','rabbit-face','bear','panda','fox','tiger-fa
 const ICONS = ['person-lifting-weights','flexed-biceps','person-running','running-shoe','person-swimming','person-in-lotus-position','books','open-book','memo','pencil','graduation-cap','dumpling','red-envelope','laptop','desktop-computer','robot','chart-increasing','bar-chart','money-bag','coin','light-bulb','brain','artist-palette','guitar','musical-note','camera','seedling','potted-plant','rocket','trophy','hundred-points','glowing-star','fire','alarm-clock','spiral-calendar','check-mark-button','puzzle-piece','video-game','bed','hot-beverage','red-apple','broccoli','house','toolbox','briefcase'];
 const MOODS = ['star-struck','partying-face','hugging-face','sparkles','party-popper','sleeping-face','smiling-face-with-sunglasses'];
 const FE = new Set([...PETS, ...ICONS, ...MOODS]);
+/* หมวดของไอคอน ใช้ตอนเลือกไอคอนกิจกรรม (ใช้ครบทุกไอคอนที่มี) */
+const ICON_CATS = [
+  ['ออกกำลังกาย', ['person-lifting-weights','flexed-biceps','person-running','running-shoe','person-swimming','person-in-lotus-position','fire']],
+  ['เรียนรู้และอ่านหนังสือ', ['books','open-book','memo','pencil','graduation-cap','brain','light-bulb','puzzle-piece']],
+  ['งานและการเงิน', ['briefcase','laptop','desktop-computer','robot','chart-increasing','bar-chart','money-bag','coin','red-envelope','toolbox']],
+  ['งานอดิเรกและความบันเทิง', ['artist-palette','guitar','musical-note','camera','video-game']],
+  ['สุขภาพ อาหาร และการพักผ่อน', ['red-apple','broccoli','dumpling','hot-beverage','bed','sleeping-face','house']],
+  ['อารมณ์และความรู้สึก', ['star-struck','partying-face','hugging-face','smiling-face-with-sunglasses','sparkles','party-popper']],
+  ['เป้าหมายและความสำเร็จ', ['rocket','trophy','hundred-points','glowing-star','check-mark-button','alarm-clock','spiral-calendar']],
+  ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
+];
+/* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
+const VERSION = '0.4.0', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-21';
+const CHANGES = [
+  ['0.4.0', 'หน้าแรกมีสภาพอากาศข้างคำว่า วันนี้ และผู้ช่วย AI อยู่ส่วนที่ 2 · ไอคอนกิจกรรมครบทุกแบบ แยกหมวด · เปิด/ปิดสำรองอัตโนมัติได้ · ย้ายวิธีใช้งานไปไว้ในตั้งค่า · ปุ่มส่งเข้าปฏิทินอยู่หน้าสัปดาห์'],
+  ['0.3.0', 'กดเพิ่มเข้าปฏิทิน iPhone ได้ในครั้งเดียว'],
+  ['0.2.0', 'ปรับหน้าตาให้ใช้ง่ายขึ้น ปุ่ม ✓ วงกลม แถบวันในสัปดาห์ หน้าสรุปผล สัปดาห์/เดือน/ทั้งปี'],
+  ['0.1.0', 'เริ่มต้น: วางแผนรายสัปดาห์ บันทึก ดูผลทั้งปี ซิงค์ Google Drive']
+];
 
 /* ---------- ตัวช่วย ---------- */
 const $ = id => document.getElementById(id);
@@ -54,7 +73,7 @@ const DEF_TPL = {
 
 /* ---------- สถานะ ---------- */
 let S, P, storeOK = true, dirty = false;
-const fresh = () => ({v:2, acts:structuredClone(DEF_ACTS), tpl:structuredClone(DEF_TPL), items:[], ms:[], alarm:10, off:[5,6], pet:'cat-face', del:{}, cfgAt:0});
+const fresh = () => ({v:2, acts:structuredClone(DEF_ACTS), tpl:structuredClone(DEF_TPL), items:[], ms:[], alarm:10, off:[5,6], pet:'cat-face', autoBk:true, del:{}, cfgAt:0});
 function fix(o){
   const d = fresh();
   if(!o || typeof o !== 'object') return d;
@@ -210,7 +229,7 @@ function merge(L, Rm){
   const pick = (a, b) => { const m = new Map(); for(const x of [...(a||[]), ...(b||[])]){ const o = m.get(x.id); if(!o || (x.u||0) > (o.u||0)) m.set(x.id, x); } return [...m.values()].filter(x => !(del[x.id] >= (x.u||0))); };
   const cfg = (L.cfgAt||0) >= (Rm.cfgAt||0) ? L : Rm;
   const old = Date.now() - 180*864e5; for(const k of Object.keys(del)) if(del[k] < old) delete del[k];
-  return fix({v:2, acts:cfg.acts, tpl:cfg.tpl, alarm:cfg.alarm, off:cfg.off, pet:cfg.pet, cfgAt:cfg.cfgAt||0, items:pick(L.items, Rm.items), ms:pick(L.ms, Rm.ms), del});
+  return fix({v:2, acts:cfg.acts, tpl:cfg.tpl, alarm:cfg.alarm, off:cfg.off, pet:cfg.pet, autoBk:cfg.autoBk, cfgAt:cfg.cfgAt||0, items:pick(L.items, Rm.items), ms:pick(L.ms, Rm.ms), del});
 }
 function scheduleSync(ms){ clearTimeout(syncTimer); if(P.mode === 'google') syncTimer = setTimeout(sync, ms); }
 async function sync(){
@@ -257,7 +276,7 @@ async function listBackups(){
   return f.files || [];
 }
 async function autoBackup(){
-  if(P.lastAutoBackup === todayS() || !S.items.length) return;
+  if(S.autoBk === false || P.lastAutoBackup === todayS() || !S.items.length) return;
   try { await makeBackup('auto'); P.lastAutoBackup = todayS(); savePrefs(); } catch(e){ console.error('backup', e); }
 }
 async function backupNow(){
@@ -336,7 +355,7 @@ function weekBars(mon){
   }).join('');
 }
 function vWelcome(){
-  return '<div class="welcome">'+feImg(S.pet)+'<h1 style="margin-top:10px">Level Up</h1><p class="sub">แอปช่วยทำสิ่งที่อยากทำให้สม่ำเสมอ</p></div>'+banners()+
+  return '<div class="welcome">'+feImg('person-running')+'<h1 style="margin-top:10px">Level Up</h1><p class="sub">แอปช่วยทำสิ่งที่อยากทำให้สม่ำเสมอ</p></div>'+banners()+
     '<div class="card"><ol class="steps3"><li><b>วางแผน</b><span>ลงตารางทั้งสัปดาห์จากแม่แบบในครั้งเดียว</span></li><li><b>ติ๊กว่าทำแล้ว</b><span>ทุกวันกด ✓ เมื่อทำเสร็จ</span></li><li><b>ดูผล</b><span>เทียบเป้ารายสัปดาห์ รายเดือน และทั้งปี</span></li></ol></div>'+
     '<div class="card"><button class="pri wide" data-a="google">เข้าสู่ระบบด้วย Google</button><p class="sub" style="margin-top:8px">ข้อมูลเก็บเป็นไฟล์ใน Google Drive ของคุณเอง แอปเห็นเฉพาะไฟล์ที่แอปสร้าง ใช้ได้ทั้งมือถือและคอม และสำรองให้ทุกวัน</p></div>'+
     '<div class="card"><button class="ghost wide" data-a="local">ลองใช้โดยไม่ล็อกอิน</button><p class="sub" style="margin-top:8px">ข้อมูลอยู่ในเครื่องนี้เท่านั้น ล็อกอินทีหลังได้ ข้อมูลจะย้ายขึ้น Drive ให้</p></div>';
@@ -348,14 +367,13 @@ function guideCard(){
     '<li><b>ดูผล</b><span>แท็บ สรุปผล บอกว่าทำได้กี่ชั่วโมง เทียบเป้ารายสัปดาห์ รายเดือน และทั้งปี</span></li></ol>'+
     '<button class="pri wide" data-a="tplsheet">วางแผนสัปดาห์นี้เลย</button></div>';
 }
-function helpSheet(){
-  sheet('<h2>ใช้งานยังไง</h2>'+guideCard().replace('<button class="pri wide" data-a="tplsheet">วางแผนสัปดาห์นี้เลย</button>','')+
+function helpBody(){
+  return guideCard().replace('<button class="pri wide" data-a="tplsheet">วางแผนสัปดาห์นี้เลย</button>','')+
     '<h3>คำที่ใช้ในแอป</h3><dl class="gloss">'+
     '<dt>กิจกรรม</dt><dd>สิ่งที่อยากทำให้สม่ำเสมอ เช่น อ่านหนังสือ ออกกำลังกาย ตั้งเป้านาทีต่อสัปดาห์และชั่วโมงทั้งปีได้ในหน้า ตั้งค่า</dd>'+
     '<dt>แม่แบบ</dt><dd>ตารางสัปดาห์สำเร็จรูป ใช้ลงแผนทั้งสัปดาห์ได้ในครั้งเดียว มีได้หลายแบบ เช่น สัปดาห์เข้ากะเช้า กะบ่าย</dd>'+
     '<dt>วันหนัก</dt><dd>วันที่งานยุ่ง กดแล้วแผนวันนั้นจะเหลือแค่ขั้นต่ำของแต่ละกิจกรรม</dd>'+
-    '<dt>ทำตามแผน %</dt><dd>จากรายการที่ถึงเวลาแล้ว ทำจริงกี่เปอร์เซ็นต์</dd></dl>'+
-    '<button class="ghost wide" data-a="close" style="margin-top:12px">ปิด</button>');
+    '<dt>ทำตามแผน %</dt><dd>จากรายการที่ถึงเวลาแล้ว ทำจริงกี่เปอร์เซ็นต์</dd></dl>';
 }
 function vToday(){
   const t = todayS(), mon = monday(new Date());
@@ -371,11 +389,12 @@ function vToday(){
   else if(!left.length) say = 'วันนี้ผ่านไปแล้ว พรุ่งนี้เริ่มใหม่';
   else say = 'เหลืออีก '+left.length+' อย่าง สู้ ๆ นะ';
   const tot = items.filter(i => i.st !== 'skip').length, pct = tot ? Math.round(doneT.length/tot*100) : 0;
-  let h = '<div class="top"><div><p class="sub">วัน'+DAYS[(d.getDay()+6)%7]+'ที่ '+d.getDate()+' '+MON[d.getMonth()]+' '+(d.getFullYear()+543)+'</p><h1>วันนี้</h1></div>'+
-    '<div class="row"><button class="ghost round" data-a="help" aria-label="วิธีใช้">?</button><button class="pri" data-a="new" data-date="'+t+'">+ บันทึก</button></div></div>'+banners();
-  h += '<div class="hero">'+feImg(S.pet)+'<div class="grow"><div class="say">'+esc(say)+'</div>'+
+  let h = '<div class="top"><div><p class="sub">วัน'+DAYS[(d.getDay()+6)%7]+'ที่ '+d.getDate()+' '+MON[d.getMonth()]+' '+(d.getFullYear()+543)+'</p><div class="tline"><h1>วันนี้</h1>'+wxChip()+'</div></div>'+
+    '<button class="pri" data-a="new" data-date="'+t+'">+ บันทึก</button></div>'+banners();
+  h += '<div class="hero"><div class="mascot" aria-hidden="true">'+feImg('person-running')+'</div><div class="grow"><div class="say">'+esc(say)+'</div>'+
     (tot ? '<div class="prog lg" style="margin-top:8px"><i style="width:'+pct+'%;background:var(--ok)"></i></div><div class="sub">ทำแล้ว '+doneT.length+' จาก '+tot+' อย่าง</div>' : '')+
     (st > 1 ? '<div class="row sub" style="gap:4px;margin-top:2px">'+feImg('fire',' style="width:18px;height:18px"')+'ทำต่อเนื่อง '+st+' วัน</div>' : '')+'</div>'+(mood ? feImg(mood,' style="width:48px;height:48px"') : '')+'</div>';
+  h += aiCard();
   if(!wkItems.length) h += guideCard();
   if(items.length){
     h += '<div class="sec"><h2>รายการวันนี้</h2>'+(next ? '<span class="sub">ถัดไป '+esc(next.t)+' '+esc(act(next.a).name)+'</span>' : '')+'</div>';
@@ -402,7 +421,8 @@ function vWeek(){
     const ds = ymd(addDays(wk,k)), di = items.filter(i => i.date === ds), dn = di.filter(i => i.st === 'done').length;
     return '<a href="#d'+ds+'" class="sd'+(ds === t ? ' now' : '')+'"><span>'+DS[k]+'</span><b>'+parse(ds).getDate()+'</b><i>'+(di.length ? dn+'/'+di.length : '–')+'</i></a>';
   }).join('')+'</div></div>';
-  h += '<div class="row" style="margin:12px 0"><button class="pri grow" data-a="tplsheet">'+(items.length ? 'ลงตารางใหม่จากแม่แบบ' : 'ลงตารางจากแม่แบบ')+'</button><button data-a="weektools">เครื่องมืออื่น</button></div>';
+  h += '<div class="row" style="margin:12px 0"><button class="pri grow" data-a="tplsheet">'+(items.length ? 'ลงตารางใหม่จากแม่แบบ' : 'ลงตารางจากแม่แบบ')+'</button><button data-a="weektools">เครื่องมืออื่น</button></div>'+
+    '<button class="wide calbtn" data-a="icssheet">'+feImg('spiral-calendar')+'ส่งเข้าปฏิทินมือถือ<small>ให้ปฏิทินเตือนก่อนถึงเวลา</small></button>';
   if(!items.length) h += '<p class="hint">สัปดาห์นี้ยังว่าง กด ลงตารางจากแม่แบบ เพื่อใส่แผนทั้งสัปดาห์ในครั้งเดียว หรือกด + ที่วันไหนก็ได้เพื่อเพิ่มทีละรายการ</p>';
   for(let k = 0; k < 7; k++){
     const ds = ymd(addDays(wk,k)), di = items.filter(i => i.date === ds);
@@ -416,7 +436,6 @@ function weekTools(){
   const mins0 = S.acts.filter(a => a.min > 0).map(a => a.name+' '+a.min+' นาที').join(', ');
   sheet('<h2>เครื่องมือของสัปดาห์</h2>'+
     '<div class="tool"><div><b>คัดลอกสัปดาห์ก่อน</b><p class="sub">ใช้แผนเดิมของสัปดาห์ที่แล้ว (แทนรายการที่ยังไม่ได้ทำ)</p></div><button data-a="copyprev">คัดลอก</button></div>'+
-    '<div class="tool"><div><b>ส่งเข้าปฏิทินมือถือ</b><p class="sub">ให้ปฏิทินเตือนก่อนถึงเวลาแต่ละรายการ</p></div><button data-a="icssheet">ส่ง</button></div>'+
     '<div class="tool col"><div><b>วันหนัก</b><p class="sub">วันที่งานยุ่ง แผนวันนั้นจะเหลือแค่ขั้นต่ำ'+(mins0 ? ' ('+esc(mins0)+')' : ' (ตั้งขั้นต่ำของแต่ละกิจกรรมได้ในหน้า ตั้งค่า)')+'</p></div><div class="row"><select id="mdsel" class="grow" style="width:auto">'+opts+'</select><button data-a="minday">ใช้</button></div></div>'+
     '<button class="ghost wide" data-a="close" style="margin-top:12px">ปิด</button>', el => { const s0 = el.querySelector('#mdsel'); const tt = todayS(); if([...s0.options].some(o => o.value === tt)) s0.value = tt; });
 }
@@ -489,7 +508,6 @@ function vYear(){
       '<h3 class="row" style="justify-content:space-between"><span>เป้ารายไตรมาส'+(ms.length ? ' '+msd+'/'+ms.length+' ('+Math.round(msd/ms.length*100)+'%)' : '')+'</span><button class="ghost sm" data-a="msedit" data-id="'+esc(x.id)+'">แก้เป้า</button></h3>'+
       (ms.length ? ms.map(o => '<label class="ms'+(o.d?' d':'')+'"><input type="checkbox" data-a="ms" data-id="'+esc(o.id)+'"'+(o.d?' checked':'')+'><span><b>Q'+o.q+'</b> '+esc(o.t)+'</span></label>').join('') : '<p class="empty">ยังไม่มีเป้ารายไตรมาส</p>')+'</div>';
   }
-  h += aiCard();
   return h;
 }
 const openSec = new Set(['acts']);
@@ -498,8 +516,9 @@ function vSet(){
   const keys = Object.keys(S.tpl); if(!keys.includes(setTpl)) setTpl = keys[0];
   const tp = S.tpl[setTpl], th = (() => { try { return localStorage.getItem('theme') || ''; } catch(e){ return ''; } })();
   const g = gemCfg();
-  let h = '<div class="top"><div><p class="sub">แตะหัวข้อเพื่อเปิด</p><h1>ตั้งค่า</h1></div><button class="ghost round" data-a="help" aria-label="วิธีใช้">?</button></div>'+banners();
-  h += sec('acts','กิจกรรมและเป้าหมาย','สิ่งที่อยากทำ เป้าต่อสัปดาห์และทั้งปี')+'<div class="card"><p class="sub">แตะรูปเพื่อเปลี่ยนไอคอน แตะสีเพื่อเปลี่ยนสี เป้านาทีต่อสัปดาห์ใช้คิดเป้ารายสัปดาห์และรายเดือน</p>'+S.acts.map((x,i) =>
+  let h = '<div class="top"><div><p class="sub">แตะหัวข้อเพื่อเปิด</p><h1>ตั้งค่า</h1></div></div>'+banners();
+  h += sec('help','วิธีใช้งาน','เริ่มใช้ใน 3 ขั้น และคำที่ใช้ในแอป')+'<div class="card">'+helpBody()+'</div></details>';
+  h += sec('acts','กิจกรรมและเป้าหมาย','สิ่งที่อยากทำ เป้าต่อสัปดาห์และทั้งปี')+'<div class="card"><p class="sub">แตะรูปเพื่อเลือกไอคอน (แยกเป็นหมวด เลื่อนดูได้) แตะสีเพื่อเปลี่ยนสี เป้านาทีต่อสัปดาห์ใช้คิดเป้ารายสัปดาห์และรายเดือน</p>'+S.acts.map((x,i) =>
     '<div class="fgrid" style="padding:10px 0;border-top:'+(i?'1px solid var(--line)':'0')+'"><div class="full row"><button class="ghost" data-a="iconpick" data-i="'+i+'" aria-label="เลือกไอคอน" style="padding:4px 8px">'+feImg(x.icon,' style="width:30px;height:30px"')+'</button><input type="color" value="'+colorOk(x.color)+'" data-ai="'+i+'" data-k="color" aria-label="สี"><input class="grow" style="width:auto" value="'+esc(x.name)+'" data-ai="'+i+'" data-k="name" aria-label="ชื่อกิจกรรม"><button class="ghost sm" data-a="delact" data-i="'+i+'">ลบ</button></div>'+
     '<div><label>นาทีต่อสัปดาห์</label><input type="number" inputmode="numeric" min="0" value="'+x.week+'" data-ai="'+i+'" data-k="week"></div>'+
     '<div><label>เป้าทั้งปี (ชม.)</label><input type="number" inputmode="numeric" min="0" value="'+x.goalH+'" data-ai="'+i+'" data-k="goalH"></div>'+
@@ -518,10 +537,11 @@ function vSet(){
   h += sec('acct','บัญชีและการซิงค์','เก็บข้อมูลใน Google Drive ใช้ได้หลายเครื่อง')+'<div class="card">'+(P.mode === 'google'
     ? '<div class="srow"><span class="grow">Google: '+esc(P.email || 'กำลังเชื่อมต่อ')+'<br><span class="sync" id="syncline"></span></span></div><div class="row"><button data-a="syncnow">ซิงค์ตอนนี้</button><button class="ghost" data-a="signout">ออกจากระบบ</button></div>'
     : '<p class="sub">ตอนนี้ข้อมูลอยู่ในเครื่องนี้เท่านั้น ล็อกอินเพื่อเก็บใน Google Drive ของคุณ ใช้ได้หลายเครื่อง และสำรองให้ทุกวัน</p><button class="pri" data-a="google">เข้าสู่ระบบด้วย Google</button>')+'</div></details>';
-  h += sec('look','หน้าตา','ธีมสว่าง/มืด และสัตว์ประจำแอป')+'<div class="card"><div class="srow"><span class="grow">ธีม</span><select id="themeSel">'+[['','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([v,n]) => '<option value="'+v+'"'+(v === th ? ' selected' : '')+'>'+n+'</option>').join('')+'</select></div>'+
-    '<p class="sub" style="margin-top:8px">สัตว์ประจำแอป</p><div class="pets">'+PETS.map(p => '<label aria-label="'+p+'"><input type="radio" name="pet" value="'+p+'"'+(p === S.pet ? ' checked' : '')+'>'+feImg(p)+'</label>').join('')+'</div></div></details>';
+  h += sec('look','หน้าตา','ธีมสว่าง/มืด และสภาพอากาศหน้าแรก')+'<div class="card"><div class="srow"><span class="grow">ธีม</span><select id="themeSel">'+[['','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([v,n]) => '<option value="'+v+'"'+(v === th ? ' selected' : '')+'>'+n+'</option>').join('')+'</select></div>'+
+    '<label class="srow"><span class="grow">แสดงสภาพอากาศหน้าแรก<br><span class="sub">ใช้ตำแหน่งคร่าว ๆ ของเครื่อง ข้อมูลน้อยมาก (Open-Meteo)</span></span><input type="checkbox" class="sw" data-f="wx"'+(P.wxOff ? '' : ' checked')+'></label></div></details>';
   h += sec('file','สำรองข้อมูลและไฟล์','สำรอง กู้คืน ส่งออก Excel / PDF')+'<div class="card">'+
-    (P.mode === 'google' ? '<p class="sub">สำรองลง Google Drive อัตโนมัติวันละครั้ง เก็บไว้ 30 ชุดล่าสุด'+(P.lastBackup ? ' (ล่าสุด '+thDate(ymd(new Date(P.lastBackup)))+')' : '')+'</p><div class="row"><button class="pri" data-a="backupnow">สำรองตอนนี้</button><button data-a="restoresheet">กู้คืนจากข้อมูลสำรอง</button></div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0">' : '')+
+    '<label class="srow"><span class="grow">สำรองอัตโนมัติทุก 1 วัน<br><span class="sub">'+(P.mode === 'google' ? 'ลง Google Drive วันละครั้ง เก็บไว้ 30 ชุดล่าสุด'+(P.lastBackup ? ' (ล่าสุด '+thDate(ymd(new Date(P.lastBackup)))+')' : '') : 'ต้องเข้าสู่ระบบ Google ก่อน (หัวข้อ บัญชีและการซิงค์)')+'</span></span><input type="checkbox" class="sw" data-f="autobk"'+(P.mode === 'google' ? (S.autoBk !== false ? ' checked' : '') : ' disabled')+'></label>'+
+    (P.mode === 'google' ? '<div class="row" style="margin-top:6px"><button class="pri" data-a="backupnow">สำรองตอนนี้</button><button data-a="restoresheet">กู้คืนจากข้อมูลสำรอง</button></div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0">' : '')+
     '<div class="row"><button data-a="export">ส่งออก Excel / PDF</button><button data-a="bshare">ส่งออกไฟล์สำรอง</button><button data-a="bimport">นำเข้าไฟล์</button></div><p class="sub" style="margin-top:6px">นำเข้าไฟล์ ใช้ใส่แผนของคุณเองครั้งแรก หรือย้ายข้อมูลจากไฟล์สำรอง</p></div></details>';
   h += sec('alarm','การแจ้งเตือน','เตือนก่อนเริ่มกี่นาที')+'<div class="card"><label for="alarm">เตือนก่อนเริ่มกี่นาที (ใช้กับไฟล์ปฏิทิน)</label><input id="alarm" type="number" min="0" max="240" inputmode="numeric" value="'+(+S.alarm||0)+'" data-f="alarm"></div></details>';
   h += sec('ai','ผู้ช่วย AI (Gemini)','ไม่บังคับ ช่วยสรุปและแนะนำแผน')+'<div class="card"><p class="sub">ไม่บังคับ ใช้ API key ฟรีของคุณเอง key เก็บในเครื่องนี้เท่านั้น ตอนถาม แอปจะส่งตัวเลขสรุป (ชื่อด้าน ชั่วโมง เปอร์เซ็นต์ เป้ารายไตรมาส) ไปให้ Google Gemini</p>'+
@@ -530,7 +550,13 @@ function vSet(){
     '<label for="gmodel" style="margin-top:8px">รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</label><input id="gmodel" autocomplete="off" value="'+esc(g?.model||'gemini-flash-latest')+'">'+
     '<div class="row" style="margin-top:10px"><button class="pri" data-a="gsave">บันทึก</button><button data-a="gtest">ทดสอบ</button>'+(g?.key ? '<button class="ghost" data-a="gclear">เลิกใช้</button>' : '')+'</div><p class="sub" id="gmsg"></p></div></details>';
   h += sec('reset','ล้างข้อมูล','ลบทุกอย่างแล้วเริ่มใหม่')+'<div class="card"><p class="sub">ลบทุกอย่างแล้วกลับไปเป็นค่าตัวอย่าง'+(P.mode === 'google' ? ' ใน Google Drive ด้วย (ไฟล์สำรองยังอยู่)' : '')+'</p><button class="ghost" data-a="reset">ล้างทั้งหมด</button></div></details>';
-  h += '<p class="sub" style="margin-top:24px">ไอคอนจาก Microsoft Fluent Emoji (MIT)</p>';
+  h += sec('about','เกี่ยวกับแอป','Level Up เวอร์ชัน '+VERSION+' · '+VER_TAG)+'<div class="card">'+
+    '<div class="srow"><span class="grow">เวอร์ชัน</span><b>'+VERSION+'</b></div>'+
+    '<div class="srow"><span class="grow">สถานะ</span><span class="vtag">'+VER_TAG+'</span></div>'+
+    '<div class="srow"><span class="grow">อัปเดตล่าสุด</span><span>'+thDate(VER_DATE)+' '+(+VER_DATE.slice(0,4)+543)+'</span></div>'+
+    '<p class="sub" style="margin-top:8px">เวอร์ชันทดสอบ: ยังปรับปรุงอยู่ อาจมีจุดที่เปลี่ยนหรือยังไม่สมบูรณ์ ข้อมูลของคุณไม่หายเมื่ออัปเดต</p>'+
+    '<h3>มีอะไรใหม่</h3><dl class="gloss">'+CHANGES.map(([v,t]) => '<dt>'+v+'</dt><dd>'+esc(t)+'</dd>').join('')+'</dl>'+
+    '<p class="sub" style="margin-top:12px">ไอคอนจาก Microsoft Fluent Emoji (MIT) · สภาพอากาศจาก Open-Meteo</p></div></details>';
   return h;
 }
 function renderSyncLine(){
@@ -860,7 +886,9 @@ function msSheet(aid){
     });
 }
 function iconSheet(i){
-  sheet('<h2>เลือกไอคอน</h2><div class="pets">'+ICONS.map(n => '<label><input type="radio" name="ic" value="'+n+'"'+(S.acts[i]?.icon === n ? ' checked' : '')+' data-a="iconset" data-i="'+i+'">'+feImg(n)+'</label>').join('')+'</div><button class="ghost wide" data-a="close" style="margin-top:12px">ปิด</button>');
+  const cur = S.acts[i]?.icon;
+  sheet('<h2>เลือกไอคอน</h2><p class="sub">เลื่อนลงเพื่อดูหมวดอื่น</p>'+ICON_CATS.map(([t, list]) => '<section><h3 class="icat">'+esc(t)+'</h3><div class="pets">'+list.map(n => '<label><input type="radio" name="ic" value="'+n+'"'+(cur === n ? ' checked' : '')+' data-a="iconset" data-i="'+i+'">'+feImg(n)+'</label>').join('')+'</div></section>').join('')+
+    '<button class="ghost wide" data-a="close" style="margin-top:12px">ปิด</button>', el => el.querySelector('input:checked')?.closest('label')?.scrollIntoView({block:'center'}));
 }
 
 /* ---------- ผู้ช่วย AI (Gemini, ใช้ key ของผู้ใช้) ---------- */
@@ -893,7 +921,7 @@ function aiSummary(){
     ทำต่อเนื่องกี่วัน:streak(), เหลือที่วางแผนไว้สัปดาห์นี้:inWeek(mon).filter(i => i.st === 'plan').length};
 }
 function aiCard(){
-  if(!gemCfg()?.key) return '<div class="ai row">'+feImg('robot',' style="width:40px;height:40px"')+'<span class="grow sub">ผู้ช่วย AI ช่วยสรุปสัปดาห์และแนะนำการปรับแผนได้ ตั้งค่า Gemini (ฟรี ใช้ key ของคุณเอง) ในหน้า ตั้งค่า</span></div>';
+  if(!gemCfg()?.key) return '<div class="ai row">'+feImg('robot',' style="width:40px;height:40px"')+'<span class="grow sub">ผู้ช่วย AI ช่วยสรุปสัปดาห์และแนะนำการปรับแผนได้ (ฟรี ใช้ key Gemini ของคุณเอง)</span><button class="sm" data-a="goai">ตั้งค่า</button></div>';
   return '<div class="ai"><div class="row">'+feImg('robot',' style="width:40px;height:40px"')+'<b class="grow">ผู้ช่วย AI</b></div><div class="row" style="margin-top:8px">'+
     [['สรุปสัปดาห์นี้ให้หน่อย','สรุปสัปดาห์นี้'],['ควรปรับแผนสัปดาห์หน้ายังไง','ควรปรับแผนยังไง'],['ให้กำลังใจหน่อย','ให้กำลังใจ']].map(([q,l]) => '<button class="chip" data-a="ask" data-q="'+esc(q)+'">'+esc(l)+'</button>').join('')+
     '</div><div class="row" style="margin-top:8px"><input id="askin" class="grow" style="width:auto" placeholder="ถามอะไรก็ได้เกี่ยวกับแผน"><button data-a="ask">ถาม</button></div><div class="ans" id="askout"></div></div>';
@@ -904,6 +932,36 @@ async function ask(qText){
   out.textContent = 'กำลังคิด…';
   try { out.textContent = await geminiCall(cfg, 'ข้อมูลแผนของฉัน (JSON):\n'+JSON.stringify(aiSummary())+'\n\nคำถาม: '+qq, w => { out.textContent = w; }) || 'ไม่มีคำตอบ'; }
   catch(e){ out.textContent = GEM_BUSY(e.status) ? 'ตอนนี้ Gemini มีคนใช้เยอะ ลองใหม่อีกสักครู่' : e.status === 400 || e.status === 403 ? 'API key ใช้ไม่ได้ ตรวจในหน้า ตั้งค่า' : 'ถามไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; }
+}
+
+/* ---------- สภาพอากาศ (Open-Meteo ฟรี ไม่ต้องใช้ key ข้อมูลไม่กี่ร้อยไบต์ เก็บไว้ 30 นาที) ---------- */
+const WX = [[0,'☀️','แจ่มใส'],[2,'🌤️','มีเมฆบางส่วน'],[3,'☁️','เมฆมาก'],[48,'🌫️','หมอก'],[57,'🌦️','ฝนปรอย'],[67,'🌧️','ฝนตก'],[77,'🌨️','หิมะ'],[82,'🌧️','ฝนตก'],[86,'🌨️','หิมะ'],[99,'⛈️','ฝนฟ้าคะนอง']];
+const wxOf = c => WX.find(([k]) => c <= k) || WX[WX.length-1];
+let wxBusy = false;
+function wxChip(){
+  if(P.wxOff) return '';
+  const w = P.wx;
+  if(!P.geo) return '<button class="wx" data-a="wxgeo">🌤️ ดูอากาศ</button>';
+  if(!w || Date.now() - w.at > 30*6e4) setTimeout(wxLoad, 0);
+  if(!w) return '<span class="wx" id="wx">…</span>';
+  const [, ic, txt] = wxOf(w.c);
+  return '<button class="wx" id="wx" data-a="wxgeo" aria-label="สภาพอากาศ '+txt+' '+w.t+' องศา แตะเพื่ออัปเดต">'+(w.c <= 2 && !w.d ? '🌙' : ic)+' '+Math.round(w.t)+'° <small>'+txt+'</small></button>';
+}
+async function wxLoad(){
+  if(wxBusy || !P.geo || !navigator.onLine) return; wxBusy = true;
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude='+P.geo[0]+'&longitude='+P.geo[1]+'&current=temperature_2m,weather_code,is_day&timezone=auto');
+    const j = await r.json(), c = j.current; if(!c) throw new Error('no data');
+    P.wx = {t:c.temperature_2m, c:c.weather_code, d:c.is_day, at:Date.now()}; savePrefs();
+    if(tab === 'today' && !document.querySelector('.sheet-bg')){ const el = document.querySelector('.tline .wx'); if(el) el.outerHTML = wxChip(); }
+  } catch(e){ console.error('weather', e); } finally { wxBusy = false; }
+}
+function wxGeo(){
+  if(!navigator.geolocation){ toast('เครื่องนี้หาตำแหน่งไม่ได้'); return; }
+  toast('กำลังหาตำแหน่ง…');
+  navigator.geolocation.getCurrentPosition(p => {
+    P.geo = [Math.round(p.coords.latitude*100)/100, Math.round(p.coords.longitude*100)/100]; P.wx = null; savePrefs(); document.querySelector('.toast')?.remove(); wxLoad();
+  }, () => toast('ไม่ได้รับอนุญาตให้ใช้ตำแหน่ง ปิดการแสดงอากาศได้ในตั้งค่า > หน้าตา'), {enableHighAccuracy:false, timeout:15000, maximumAge:3*36e5});
 }
 
 /* ---------- เหตุการณ์ ---------- */
@@ -946,7 +1004,8 @@ document.addEventListener('click', async e => {
       save(); render(); toast('เหลือแค่ขั้นต่ำแล้ว', true); break; }
     case 'icssheet': icsSheet(); break;
     case 'weektools': weekTools(); break;
-    case 'help': helpSheet(); break;
+    case 'wxgeo': wxGeo(); break;
+    case 'goai': tab = 'set'; openSec.add('ai'); render(); setTimeout(() => document.querySelector('[data-sec="ai"]')?.scrollIntoView({block:'start'}), 0); break;
     case 'gostats': tab = 'stats'; render(); try { scrollTo(0,0); } catch(x){} break;
     case 'period': statPer = b.dataset.k; P.statPer = statPer; savePrefs(); render(); break;
     case 'pprev': statOff--; render(); break;
@@ -991,6 +1050,8 @@ document.addEventListener('change', e => {
   const el = e.target;
   if(el.id === 'themeSel'){ const v = el.value; try { v ? localStorage.setItem('theme', v) : localStorage.removeItem('theme'); } catch(x){} if(v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; return; }
   if(el.name === 'pet' && FE.has(el.value)){ S.pet = el.value; cfgTouch(); save(); return; }
+  if(el.dataset.f === 'autobk'){ S.autoBk = el.checked; cfgTouch(); save(); toast(el.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); return; }
+  if(el.dataset.f === 'wx'){ P.wxOff = !el.checked; savePrefs(); return; }
   if(el.dataset.f === 'alarm'){ S.alarm = clamp(+el.value||0, 0, 240); cfgTouch(); save(); return; }
   if(el.dataset.ai !== undefined){ const x = S.acts[+el.dataset.ai], k = el.dataset.k; if(!x) return; x[k] = ['week','goalH','goalN','min'].includes(k) ? Math.max(0,+el.value||0) : k === 'color' ? colorOk(el.value) : el.value; cfgTouch(); save(); return; }
   if(el.dataset.ri !== undefined){ const r = S.tpl[setTpl]?.rows[+el.dataset.ri], k = el.dataset.k; if(!r) return; r[k] = (k === 's' || k === 'm') ? +el.value||0 : el.value; cfgTouch(); save(); return; }
