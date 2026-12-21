@@ -28,8 +28,9 @@ const ICON_CATS = [
   ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
 ];
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
-const VERSION = '0.4.0', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-21';
+const VERSION = '0.5.0', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
 const CHANGES = [
+  ['0.5.0', 'หน้าแรกมีแอนิเมชันเด็กผู้ชายวิ่ง ปุ่มเฟืองเลือกเอฟเฟกต์ (หิมะ ใบไม้ ฝน ซากุระ) และแสงตามเวลาจริง กลางวัน เย็น กลางคืน · ถาม AI สำเร็จแล้วช่องพิมพ์จะว่าง · เอา AI ออกจากหน้าสรุปผล'],
   ['0.4.0', 'หน้าแรกมีสภาพอากาศข้างคำว่า วันนี้ และผู้ช่วย AI อยู่ส่วนที่ 2 · ไอคอนกิจกรรมครบทุกแบบ แยกหมวด · เปิด/ปิดสำรองอัตโนมัติได้ · ย้ายวิธีใช้งานไปไว้ในตั้งค่า · ปุ่มส่งเข้าปฏิทินอยู่หน้าสัปดาห์'],
   ['0.3.0', 'กดเพิ่มเข้าปฏิทิน iPhone ได้ในครั้งเดียว'],
   ['0.2.0', 'ปรับหน้าตาให้ใช้ง่ายขึ้น ปุ่ม ✓ วงกลม แถบวันในสัปดาห์ หน้าสรุปผล สัปดาห์/เดือน/ทั้งปี'],
@@ -124,6 +125,62 @@ function doUndo(){
   for(const i of S.items) if(!keep.has(i.id)) S.del[i.id] = now;
   for(const i of old){ i.u = now; delete S.del[i.id]; }
   S.items = old; undoBuf = null; save(); render(); document.querySelector('.toast')?.remove();
+}
+
+
+/* ---------- แอนิเมชันหน้าแรก ----------
+   แต่ละตัวมีวิดีโอ 3 ช่วงเวลาใน anim/ (ภาพเจนจาก Canva แล้วทำเป็นวิดีโอ 8 วินาที ครอป 960x400)
+   เพิ่มตัวใหม่: ใส่ไฟล์ anim/<id>-day|eve|night.mp4 และ .jpg แล้วเพิ่มแถวใน ANIMS */
+const ANIMS = [{id:'boy', name:'เด็กผู้ชายวิ่ง'}];
+const ANIM_FX = [['none','ปกติ'],['snow','หิมะตก'],['leaf','ใบไม้ปลิว'],['rain','ฝนตก'],['petal','ซากุระร่วง']];
+const ANIM_TM = [['auto','ตามเวลาจริง'],['day','กลางวัน'],['eve','เย็น'],['night','กลางคืน']];
+function animP(){ if(!P.anim || typeof P.anim !== 'object') P.anim = {}; const A = P.anim;
+  if(typeof A.on !== 'boolean') A.on = true; if(!ANIMS.some(x => x.id === A.id)) A.id = ANIMS[0].id;
+  if(!ANIM_FX.some(x => x[0] === A.fx)) A.fx = 'none'; if(!ANIM_TM.some(x => x[0] === A.tm)) A.tm = 'auto'; return A; }
+function animTime(){ const A = animP(); if(A.tm !== 'auto') return A.tm; const h = new Date().getHours(); return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'eve' : 'night'; }
+const animSrc = () => 'anim/'+animP().id+'-'+animTime();
+const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+function animScene(){
+  const A = animP(), gear = '<button class="gear" data-a="animset" aria-label="ตั้งค่าแอนิเมชัน">'+GEAR+'</button>';
+  if(!A.on) return '<div class="scene off"><span class="sub">แอนิเมชันปิดอยู่ กดเฟืองเพื่อเปิด</span>'+gear+'</div>';
+  const src = animSrc();
+  return '<div class="scene"><video id="hvid" src="'+src+'.mp4" poster="'+src+'.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><canvas id="hfx" aria-hidden="true"></canvas>'+gear+'</div>';
+}
+function animSheet(){
+  const A = animP(), row = (k, list) => '<div class="row" style="flex-wrap:wrap;gap:6px">'+list.map(([v,l]) => '<button class="chip'+(A[k] === v ? ' on' : '')+'" data-a="animpick" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(A[k] === v)+'">'+esc(l)+'</button>').join('')+'</div>';
+  const html = '<h2>แอนิเมชันหน้าแรก</h2><p class="sub">ตั้งค่าเฉพาะเครื่องนี้</p>'+
+    '<h3>แบบ</h3>'+row('id', ANIMS.map(x => [x.id, x.name]))+
+    '<h3>เอฟเฟกต์</h3>'+row('fx', ANIM_FX)+
+    '<h3>แสง</h3>'+row('tm', ANIM_TM)+
+    '<div class="srow" style="margin-top:14px"><span class="grow">แสดงแอนิเมชัน</span><button class="chip'+(A.on ? ' on' : '')+'" data-a="animpick" data-k="on" aria-pressed="'+A.on+'">'+(A.on ? 'เปิดอยู่' : 'ปิดอยู่')+'</button></div>'+
+    '<button class="pri" style="width:100%;margin-top:16px" data-a="close">เสร็จ</button>';
+  const cur = document.querySelector('.sheet-bg .sheet');
+  if(cur && cur.querySelector('[data-a="animpick"]')) cur.innerHTML = html; else sheet(html);
+}
+function animMount(keep){
+  const v = $('hvid'); if(!v) return;
+  if(keep && keep.getAttribute('src') === v.getAttribute('src')){ v.replaceWith(keep); keep.play().catch(() => {}); }
+  else v.play?.().catch(() => {});
+  if(!animRAF) animRAF = requestAnimationFrame(animFrame);
+}
+let animRAF = 0;
+const arnd = i => { const x = Math.sin(i*127.1+311.7)*43758.5453; return x - Math.floor(x); };
+function animFrame(now){
+  animRAF = 0;
+  const cv = $('hfx'); if(!cv || document.hidden) return;
+  const A = animP(), tm = animTime(), t = now/1000, H = 48, W = Math.round(H*cv.clientWidth/Math.max(1,cv.clientHeight));
+  const k = Math.min(4, Math.max(1, Math.round(cv.clientHeight*devicePixelRatio/H)));
+  if(cv.width !== W*k || cv.height !== H*k){ cv.width = W*k; cv.height = H*k; }
+  const c = cv.getContext('2d'); c.setTransform(k,0,0,k,0,0); c.clearRect(0,0,W,H);
+  const dot = (x,y,r) => { c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill(); };
+  if(tm === 'night'){ c.fillStyle = '#fff'; for(let i=0;i<26;i++){ c.globalAlpha = .3+.7*Math.abs(Math.sin(t*1.3+i*2.1)); c.fillRect(arnd(i)*W, arnd(i+9)*H*.3, .6, .6); } c.globalAlpha = 1; }
+  const wrap = (v,m) => ((v % m) + m) % m;
+  if(A.fx === 'snow'){ c.fillStyle = '#fff'; c.globalAlpha = .8; for(let i=0;i<Math.round(W*.45);i++) dot(wrap(arnd(i)*W*1.3 - t*(5+arnd(i+1)*6) + Math.sin(t+i)*3, W+10)-5, wrap(arnd(i+2)*H + t*(7+arnd(i+3)*6), H), .35+arnd(i+4)*.6); c.globalAlpha = 1; }
+  if(A.fx === 'rain'){ c.strokeStyle = '#dbe9ff'; c.lineWidth = .3; c.globalAlpha = .6; c.beginPath(); for(let i=0;i<Math.round(W*.5);i++){ const x = wrap(arnd(i)*W*1.2 - t*30, W+20)-10, y = wrap(arnd(i+1)*H + t*(70+arnd(i+2)*30), H+6)-6; c.moveTo(x,y); c.lineTo(x-1.2,y+4); } c.stroke(); c.globalAlpha = 1; }
+  if(A.fx === 'leaf' || A.fx === 'petal'){ const leaf = A.fx === 'leaf', cols = leaf ? ['#f29b38','#e8c23a','#d65f3a','#8ccf5a'] : ['#ffb7cf','#ff9fc0','#ffd3e2'];
+    for(let i=0;i<(leaf ? 20 : 30);i++){ const x = wrap(arnd(i)*W*1.4 - t*(22+arnd(i+1)*14), W+20)-10, y = wrap(arnd(i+2)*H + t*(5+arnd(i+3)*5) + Math.sin(t*2+i)*3, H);
+      c.save(); c.translate(x,y); c.rotate(t*(2+arnd(i)*2)+i); c.scale(1, Math.abs(Math.sin(t*3+i))+.2); c.fillStyle = cols[i % cols.length]; c.beginPath(); c.ellipse(0,0,leaf?1.5:1.1,leaf?.8:.65,0,0,Math.PI*2); c.fill(); c.restore(); } }
+  animRAF = requestAnimationFrame(animFrame);
 }
 
 /* ---------- sheet (dialog) ---------- */
@@ -391,9 +448,9 @@ function vToday(){
   const tot = items.filter(i => i.st !== 'skip').length, pct = tot ? Math.round(doneT.length/tot*100) : 0;
   let h = '<div class="top"><div><p class="sub">วัน'+DAYS[(d.getDay()+6)%7]+'ที่ '+d.getDate()+' '+MON[d.getMonth()]+' '+(d.getFullYear()+543)+'</p><div class="tline"><h1>วันนี้</h1>'+wxChip()+'</div></div>'+
     '<button class="pri" data-a="new" data-date="'+t+'">+ บันทึก</button></div>'+banners();
-  h += '<div class="hero"><div class="mascot" aria-hidden="true">'+feImg('person-running')+'</div><div class="grow"><div class="say">'+esc(say)+'</div>'+
+  h += '<div class="hero anim">'+animScene()+'<div class="hrow"><div class="grow"><div class="say">'+esc(say)+'</div>'+
     (tot ? '<div class="prog lg" style="margin-top:8px"><i style="width:'+pct+'%;background:var(--ok)"></i></div><div class="sub">ทำแล้ว '+doneT.length+' จาก '+tot+' อย่าง</div>' : '')+
-    (st > 1 ? '<div class="row sub" style="gap:4px;margin-top:2px">'+feImg('fire',' style="width:18px;height:18px"')+'ทำต่อเนื่อง '+st+' วัน</div>' : '')+'</div>'+(mood ? feImg(mood,' style="width:48px;height:48px"') : '')+'</div>';
+    (st > 1 ? '<div class="row sub" style="gap:4px;margin-top:2px">'+feImg('fire',' style="width:18px;height:18px"')+'ทำต่อเนื่อง '+st+' วัน</div>' : '')+'</div>'+(mood ? feImg(mood,' style="width:48px;height:48px"') : '')+'</div></div>';
   h += aiCard();
   if(!wkItems.length) h += guideCard();
   if(items.length){
@@ -483,7 +540,6 @@ function vStats(){
       return '<div class="row" style="justify-content:space-between;font-size:14px"><span>'+thDate(ymd(w))+'</span><span class="sub">'+hrs(v)+(wt ? ' / '+hrs(wt) : '')+' ชม.</span></div><div class="prog"><i style="width:'+p+'%;background:var(--sky)"></i></div>'; }).join('')+'</div>';
   }
   h += '<p class="hint">เป้ามาจาก นาทีต่อสัปดาห์ ของแต่ละกิจกรรม'+(statPer === 'month' ? ' คูณจำนวนสัปดาห์ในเดือน' : '')+' แก้ได้ในหน้า ตั้งค่า</p>';
-  h += aiCard();
   return h;
 }
 function vYear(){
@@ -603,9 +659,11 @@ function render(){
   const tabs = $('tabs');
   if(!P.mode){ app.innerHTML = vWelcome(); tabs.classList.add('hidden'); return; }
   tabs.classList.remove('hidden');
+  const keepVid = $('hvid');
   app.innerHTML = tab === 'today' ? vToday() : tab === 'week' ? vWeek() : tab === 'stats' ? vStats() : vSet();
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if(tab === 'stats' && statPer === 'year') drawCharts();
+  animMount(keepVid);
   renderSyncLine();
 }
 
@@ -930,7 +988,11 @@ async function ask(qText){
   const cfg = gemCfg(), out = $('askout'); if(!cfg?.key || !out) return;
   const qq = (qText || $('askin')?.value || '').trim(); if(!qq) return;
   out.textContent = 'กำลังคิด…';
-  try { out.textContent = await geminiCall(cfg, 'ข้อมูลแผนของฉัน (JSON):\n'+JSON.stringify(aiSummary())+'\n\nคำถาม: '+qq, w => { out.textContent = w; }) || 'ไม่มีคำตอบ'; }
+  try {
+    out.textContent = await geminiCall(cfg, 'ข้อมูลแผนของฉัน (JSON):\n'+JSON.stringify(aiSummary())+'\n\nคำถาม: '+qq, w => { out.textContent = w; }) || 'ไม่มีคำตอบ';
+    // ถามสำเร็จ: ล้างช่องพิมพ์ (ถ้าไม่สำเร็จ ข้อความยังอยู่ให้กดถามใหม่ได้)
+    const inp = $('askin'); if(inp && !qText && inp.value.trim() === qq) inp.value = '';
+  }
   catch(e){ out.textContent = GEM_BUSY(e.status) ? 'ตอนนี้ Gemini มีคนใช้เยอะ ลองใหม่อีกสักครู่' : e.status === 400 || e.status === 403 ? 'API key ใช้ไม่ได้ ตรวจในหน้า ตั้งค่า' : 'ถามไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; }
 }
 
@@ -1005,6 +1067,8 @@ document.addEventListener('click', async e => {
     case 'icssheet': icsSheet(); break;
     case 'weektools': weekTools(); break;
     case 'wxgeo': wxGeo(); break;
+    case 'animset': animSheet(); break;
+    case 'animpick': { const A = animP(); if(b.dataset.k === 'on') A.on = !A.on; else A[b.dataset.k] = b.dataset.v; savePrefs(); animSheet(); render(); break; }
     case 'goai': tab = 'set'; openSec.add('ai'); render(); setTimeout(() => document.querySelector('[data-sec="ai"]')?.scrollIntoView({block:'start'}), 0); break;
     case 'gostats': tab = 'stats'; render(); try { scrollTo(0,0); } catch(x){} break;
     case 'period': statPer = b.dataset.k; P.statPer = statPer; savePrefs(); render(); break;
