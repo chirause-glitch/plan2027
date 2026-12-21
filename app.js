@@ -30,7 +30,7 @@ const ICON_CATS = [
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
 const VERSION = '0.5.1', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
 const CHANGES = [
-  ['0.5.1', 'แอนิเมชันหน้าแรกมีเอฟเฟกต์แบบ ตามอากาศจริง (ค่าเริ่มต้น) ข้างนอกฝนตกจะขึ้นฝนเอง ฝนฟ้าคะนองมีฟ้าแลบ ยังเลือกเอฟเฟกต์เองได้เหมือนเดิมที่ปุ่มเฟือง'],
+  ['0.5.1', 'แอนิเมชันหน้าแรกเล่นทันทีที่เปิดแอป ไม่ต้องสลับหน้าก่อน · เอฟเฟกต์แบบ ตามอากาศจริง (ค่าเริ่มต้น) ฝนตกขึ้นฝน ฝนฟ้าคะนองมีฟ้าแลบ หิมะตกขึ้นหิมะ ลมแรงขึ้นใบไม้ปลิว ช่วงซากุระบานในที่ที่อยู่ขึ้นซากุระ ยังเลือกเอฟเฟกต์เองได้ที่ปุ่มเฟือง'],
   ['0.5.0', 'หน้าแรกมีแอนิเมชันเด็กผู้ชายวิ่ง ปุ่มเฟืองเลือกเอฟเฟกต์ (หิมะ ใบไม้ ฝน ซากุระ) และแสงตามเวลาจริง กลางวัน เย็น กลางคืน · ถาม AI สำเร็จแล้วช่องพิมพ์จะว่าง · เอา AI ออกจากหน้าสรุปผล'],
   ['0.4.0', 'หน้าแรกมีสภาพอากาศข้างคำว่า วันนี้ และผู้ช่วย AI อยู่ส่วนที่ 2 · ไอคอนกิจกรรมครบทุกแบบ แยกหมวด · เปิด/ปิดสำรองอัตโนมัติได้ · ย้ายวิธีใช้งานไปไว้ในตั้งค่า · ปุ่มส่งเข้าปฏิทินอยู่หน้าสัปดาห์'],
   ['0.3.0', 'กดเพิ่มเข้าปฏิทิน iPhone ได้ในครั้งเดียว'],
@@ -139,13 +139,23 @@ function animP(){ if(!P.anim || typeof P.anim !== 'object') P.anim = {}; const A
   if(typeof A.on !== 'boolean') A.on = true; if(!ANIMS.some(x => x.id === A.id)) A.id = ANIMS[0].id;
   if(!A.wx1){ if(!A.fx || A.fx === 'none') A.fx = 'auto'; A.wx1 = 1; }
   if(!ANIM_FX.some(x => x[0] === A.fx)) A.fx = 'auto'; if(!ANIM_TM.some(x => x[0] === A.tm)) A.tm = 'auto'; return A; }
-/* เอฟเฟกต์ตามอากาศจริง: ใช้รหัสอากาศจาก Open-Meteo ที่โหลดไว้ (ไม่เกิน 3 ชม.) ฝนปรอย/ฝน/ฝนฟ้าคะนอง = ฝน หิมะ = หิมะ อื่น ๆ = ปกติ */
+/* เอฟเฟกต์ตามอากาศจริง: ใช้ข้อมูล Open-Meteo ที่โหลดไว้ (ไม่เกิน 3 ชม.) เรียงตามความสำคัญ
+   1) ฝนปรอย/ฝน/ฝนฟ้าคะนอง = ฝน  2) หิมะ = หิมะ  3) ลมแรง (เฉลี่ย 25 กม./ชม.ขึ้นไป หรือกระโชก 40 ขึ้นไป) = ใบไม้ปลิว
+   4) ฤดูซากุระบาน ณ ที่ที่อยู่ = ซากุระ  5) อื่น ๆ = ปกติ */
+function sakuraSeason(lat, lon, t){
+  const d = new Date(), md = (d.getMonth()+1)*100 + d.getDate();
+  if(lat >= 30 && lat <= 46) return md >= 320 && md <= 425;                        // ญี่ปุ่น เกาหลี จีน ยุโรป อเมริกา: ปลายมี.ค.-ปลายเม.ย.
+  if(lat <= -30 && lat >= -46) return md >= 910 && md <= 1015;                      // ออสเตรเลีย นิวซีแลนด์: ก.ย.-ต.ค.
+  if(lat >= 16 && lat <= 21 && lon >= 97 && lon <= 106) return (md >= 1220 || md <= 215) && t <= 18; // นางพญาเสือโคร่ง ดอยภาคเหนือ ช่วงหนาวจัด
+  return false; }
 function animFx(){ const A = animP(); if(A.fx !== 'auto') return [A.fx, 1];
   const w = P.wx; if(P.wxOff || !w || Date.now() - w.at > 3*36e5) return ['none', 1]; const c = w.c;
   if(c >= 51 && c <= 57) return ['rain', .45];
   if((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return ['rain', c === 61 || c === 80 ? .7 : 1];
   if(c >= 95) return ['rain', 1.3];
   if((c >= 71 && c <= 77) || c === 85 || c === 86) return ['snow', 1];
+  if((w.w || 0) >= 25 || (w.g || 0) >= 40) return ['leaf', 1];
+  if(P.geo && sakuraSeason(P.geo[0], P.geo[1], w.t)) return ['petal', 1];
   return ['none', 1]; }
 function animTime(){ const A = animP(); if(A.tm !== 'auto') return A.tm; const h = new Date().getHours(); return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'eve' : 'night'; }
 const animSrc = () => 'anim/'+animP().id+'-'+animTime();
@@ -160,24 +170,34 @@ function animSheet(){
   const A = animP(), row = (k, list) => '<div class="row" style="flex-wrap:wrap;gap:6px">'+list.map(([v,l]) => '<button class="chip'+(A[k] === v ? ' on' : '')+'" data-a="animpick" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(A[k] === v)+'">'+esc(l)+'</button>').join('')+'</div>';
   const html = '<h2>แอนิเมชันหน้าแรก</h2><p class="sub">ตั้งค่าเฉพาะเครื่องนี้</p>'+
     '<h3>แบบ</h3>'+row('id', ANIMS.map(x => [x.id, x.name]))+
-    '<h3>เอฟเฟกต์</h3>'+row('fx', ANIM_FX)+(A.fx === 'auto' ? '<p class="sub" style="margin-top:6px">'+(P.wxOff || !P.geo ? 'ต้องเปิดสภาพอากาศหน้าแรกก่อน (แตะ ดูอากาศ ข้างคำว่า วันนี้) ตอนนี้จึงยังไม่มีเอฟเฟกต์' : 'ฝนตกจริงจะขึ้นฝน หิมะตกจะขึ้นหิมะ อากาศปกติไม่มีเอฟเฟกต์ อัปเดตทุก 30 นาที')+'</p>' : '')+
+    '<h3>เอฟเฟกต์</h3>'+row('fx', ANIM_FX)+(A.fx === 'auto' ? '<p class="sub" style="margin-top:6px">'+(P.wxOff || !P.geo ? 'ต้องเปิดสภาพอากาศหน้าแรกก่อน (แตะ ดูอากาศ ข้างคำว่า วันนี้) ตอนนี้จึงยังไม่มีเอฟเฟกต์' : 'ฝนตกขึ้นฝน · หิมะตกขึ้นหิมะ · ลมแรงขึ้นใบไม้ปลิว · ช่วงซากุระบานในที่ที่อยู่ขึ้นซากุระ · นอกนั้นไม่มีเอฟเฟกต์ อัปเดตทุก 30 นาที')+'</p>' : '')+
     '<h3>แสง</h3>'+row('tm', ANIM_TM)+
     '<div class="srow" style="margin-top:14px"><span class="grow">แสดงแอนิเมชัน</span><button class="chip'+(A.on ? ' on' : '')+'" data-a="animpick" data-k="on" aria-pressed="'+A.on+'">'+(A.on ? 'เปิดอยู่' : 'ปิดอยู่')+'</button></div>'+
     '<button class="pri" style="width:100%;margin-top:16px" data-a="close">เสร็จ</button>';
   const cur = document.querySelector('.sheet-bg .sheet');
   if(cur && cur.querySelector('[data-a="animpick"]')) cur.innerHTML = html; else sheet(html);
 }
+/* เล่นวิดีโอให้ติดตั้งแต่เปิดแอป: iPhone ต้องตั้ง muted/playsInline เป็น property ด้วย และบางครั้ง play() ครั้งแรกถูกยกเลิก
+   เพราะหน้าถูกวาดใหม่ระหว่างโหลด จึงลองซ้ำเมื่อโหลดพร้อม เมื่อแตะจอ เมื่อกลับมาที่แอป และใน animFrame ทุก ~1.5 วินาที */
+function animPlay(v){
+  if(!v || !v.isConnected || document.hidden || !v.paused) return;
+  v.muted = true; v.defaultMuted = true; v.playsInline = true;
+  const p = v.play?.(); if(p && p.catch) p.catch(() => {});
+}
 function animMount(keep){
-  const v = $('hvid'); if(!v) return;
-  if(keep && keep.getAttribute('src') === v.getAttribute('src')){ v.replaceWith(keep); keep.play().catch(() => {}); }
-  else v.play?.().catch(() => {});
+  let v = $('hvid'); if(!v) return;
+  if(keep && keep.getAttribute('src') === v.getAttribute('src')){ v.replaceWith(keep); v = keep; }
+  else { v.muted = true; v.defaultMuted = true; v.playsInline = true; ['loadeddata','canplay'].forEach(ev => v.addEventListener(ev, () => animPlay(v))); }
+  animPlay(v);
   if(!animRAF) animRAF = requestAnimationFrame(animFrame);
 }
-let animRAF = 0, wxTry = -1e9;
+['pointerdown','touchstart','pageshow','focus'].forEach(ev => addEventListener(ev, () => animPlay($('hvid')), {passive:true}));
+let animRAF = 0, wxTry = -1e9, vidTry = 0;
 const arnd = i => { const x = Math.sin(i*127.1+311.7)*43758.5453; return x - Math.floor(x); };
 function animFrame(now){
   animRAF = 0;
   const cv = $('hfx'); if(!cv || document.hidden) return;
+  if(now - vidTry > 1500){ vidTry = now; animPlay($('hvid')); }
   if(animP().fx === 'auto' && P.geo && !P.wxOff && now - wxTry > 6e4 && (!P.wx || Date.now() - P.wx.at > 30*6e4)){ wxTry = now; wxLoad(); }
   const [fx, fxN] = animFx(), tm = animTime(), t = now/1000, H = 48, W = Math.round(H*cv.clientWidth/Math.max(1,cv.clientHeight));
   const k = Math.min(4, Math.max(1, Math.round(cv.clientHeight*devicePixelRatio/H)));
@@ -190,7 +210,7 @@ function animFrame(now){
   if(fx === 'rain' && fxN > 1){ const f = t % 9; if(f < .12 || (f > .25 && f < .32)){ c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0,0,W,H); } }
   if(fx === 'rain'){ c.strokeStyle = '#dbe9ff'; c.lineWidth = .3; c.globalAlpha = .6; c.beginPath(); for(let i=0;i<Math.round(W*.5*fxN);i++){ const x = wrap(arnd(i)*W*1.2 - t*30, W+20)-10, y = wrap(arnd(i+1)*H + t*(70+arnd(i+2)*30), H+6)-6; c.moveTo(x,y); c.lineTo(x-1.2,y+4); } c.stroke(); c.globalAlpha = 1; }
   if(fx === 'leaf' || fx === 'petal'){ const leaf = fx === 'leaf', cols = leaf ? ['#f29b38','#e8c23a','#d65f3a','#8ccf5a'] : ['#ffb7cf','#ff9fc0','#ffd3e2'];
-    for(let i=0;i<(leaf ? 20 : 30);i++){ const x = wrap(arnd(i)*W*1.4 - t*(22+arnd(i+1)*14), W+20)-10, y = wrap(arnd(i+2)*H + t*(5+arnd(i+3)*5) + Math.sin(t*2+i)*3, H);
+    for(let i=0;i<Math.round((leaf ? 20 : 30)*fxN);i++){ const x = wrap(arnd(i)*W*1.4 - t*(22+arnd(i+1)*14), W+20)-10, y = wrap(arnd(i+2)*H + t*(5+arnd(i+3)*5) + Math.sin(t*2+i)*3, H);
       c.save(); c.translate(x,y); c.rotate(t*(2+arnd(i)*2)+i); c.scale(1, Math.abs(Math.sin(t*3+i))+.2); c.fillStyle = cols[i % cols.length]; c.beginPath(); c.ellipse(0,0,leaf?1.5:1.1,leaf?.8:.65,0,0,Math.PI*2); c.fill(); c.restore(); } }
   animRAF = requestAnimationFrame(animFrame);
 }
@@ -1024,9 +1044,9 @@ function wxChip(){
 async function wxLoad(){
   if(wxBusy || !P.geo || !navigator.onLine) return; wxBusy = true;
   try {
-    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude='+P.geo[0]+'&longitude='+P.geo[1]+'&current=temperature_2m,weather_code,is_day&timezone=auto');
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude='+P.geo[0]+'&longitude='+P.geo[1]+'&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_gusts_10m&timezone=auto');
     const j = await r.json(), c = j.current; if(!c) throw new Error('no data');
-    P.wx = {t:c.temperature_2m, c:c.weather_code, d:c.is_day, at:Date.now()}; savePrefs();
+    P.wx = {t:c.temperature_2m, c:c.weather_code, d:c.is_day, w:c.wind_speed_10m, g:c.wind_gusts_10m, at:Date.now()}; savePrefs();
     if(tab === 'today' && !document.querySelector('.sheet-bg')){ const el = document.querySelector('.tline .wx'); if(el) el.outerHTML = wxChip(); }
   } catch(e){ console.error('weather', e); } finally { wxBusy = false; }
 }
