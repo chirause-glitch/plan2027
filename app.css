@@ -237,7 +237,7 @@ input.sw:disabled{opacity:.45;cursor:default}
 .qst button small{font-size:11px;color:var(--mute)}
 .qst button.on{background:var(--st);color:var(--st-ink)}
 .qst button.on small{color:inherit;opacity:.85}
-.yg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 52px;gap:6px;align-items:center;padding:4px 0;font-variant-numeric:tabular-nums}
+.yg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:center;padding:4px 0;font-variant-numeric:tabular-nums}
 .yg .yn{grid-column:1/-1;margin-top:4px}
 .yh{padding-bottom:0}
 .yh span,.yf span{text-align:center;font-size:13px;color:var(--mute)}
@@ -245,10 +245,23 @@ input.sw:disabled{opacity:.45;cursor:default}
 .yf .yn{font-size:13px;color:var(--mute)}
 .yn{display:flex;align-items:center;gap:6px;min-width:0;font-size:14px}
 .yn img{width:20px;height:20px;flex:none}
-.yn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.yt{text-align:right;font-size:15px}
-.qc{min-height:40px;padding:0;border-radius:9px;font-size:14px;background:var(--card2);color:var(--ink);border:1px dashed var(--line)}
-.qc.st-g,.qc.st-y,.qc.st-r{background:var(--st);color:var(--st-ink);border-color:transparent;font-weight:600}
+.yn{justify-content:space-between;flex-wrap:wrap;row-gap:4px}
+.yn .nm{display:flex;align-items:center;gap:6px;min-width:0}
+.yn .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yt{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--mute);white-space:nowrap}
+.yt b{color:var(--ink);font-size:15px}
+.yt .ypct{min-width:40px;text-align:right}
+.tgin{width:64px;min-height:34px;padding:4px 6px;font-size:16px;text-align:right;display:inline-block}
+.qin{display:flex;flex-direction:column;gap:2px}
+.qpct{font-size:26px}
+.qpill.auto{background:transparent;color:var(--ink);border:2px solid var(--st)}
+.sugtxt{font-size:12px;color:var(--mute);margin-left:4px}
+.qst button.sug{border-style:dashed;background:color-mix(in srgb,var(--st) 18%,transparent)}
+.prog i.st-g,.prog i.st-y,.prog i.st-r{background:var(--st)}
+.qc{min-height:44px;padding:2px 0;border-radius:9px;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;background:var(--card2);color:var(--ink);border:1px dashed var(--line)}
+.qc.st-g,.qc.st-y,.qc.st-r{background:var(--st);color:var(--st-ink);border-color:transparent}
+.qc small{font-size:11px;opacity:.85}
+.qc.auto{background:color-mix(in srgb,var(--st) 22%,var(--card));color:var(--ink);border:2px solid var(--st)}
 .qline{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;background:none;border-radius:8px;padding:6px 0;min-height:0;color:var(--ink);font-size:15px}
 .qline .dot{margin-top:7px;flex:none}
 .qline small{display:block;color:var(--mute);font-size:13px}
