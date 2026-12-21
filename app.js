@@ -28,8 +28,9 @@ const ICON_CATS = [
   ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
 ];
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
-const VERSION = '0.5.1', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
+const VERSION = '0.5.2', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
 const CHANGES = [
+  ['0.5.2', 'เอาคำอธิบายเอฟเฟกต์ในปุ่มเฟืองออก · ไอคอนกิจกรรมแสดงสีที่เลือกเต็มสีทุกหน้า'],
   ['0.5.1', 'แอนิเมชันหน้าแรกเล่นทันทีที่เปิดแอป ไม่ต้องสลับหน้าก่อน · เอฟเฟกต์แบบ ตามอากาศจริง (ค่าเริ่มต้น) ฝนตกขึ้นฝน ฝนฟ้าคะนองมีฟ้าแลบ หิมะตกขึ้นหิมะ ลมแรงขึ้นใบไม้ปลิว ช่วงซากุระบานในที่ที่อยู่ขึ้นซากุระ ยังเลือกเอฟเฟกต์เองได้ที่ปุ่มเฟือง'],
   ['0.5.0', 'หน้าแรกมีแอนิเมชันเด็กผู้ชายวิ่ง ปุ่มเฟืองเลือกเอฟเฟกต์ (หิมะ ใบไม้ ฝน ซากุระ) และแสงตามเวลาจริง กลางวัน เย็น กลางคืน · ถาม AI สำเร็จแล้วช่องพิมพ์จะว่าง · เอา AI ออกจากหน้าสรุปผล'],
   ['0.4.0', 'หน้าแรกมีสภาพอากาศข้างคำว่า วันนี้ และผู้ช่วย AI อยู่ส่วนที่ 2 · ไอคอนกิจกรรมครบทุกแบบ แยกหมวด · เปิด/ปิดสำรองอัตโนมัติได้ · ย้ายวิธีใช้งานไปไว้ในตั้งค่า · ปุ่มส่งเข้าปฏิทินอยู่หน้าสัปดาห์'],
@@ -170,7 +171,7 @@ function animSheet(){
   const A = animP(), row = (k, list) => '<div class="row" style="flex-wrap:wrap;gap:6px">'+list.map(([v,l]) => '<button class="chip'+(A[k] === v ? ' on' : '')+'" data-a="animpick" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(A[k] === v)+'">'+esc(l)+'</button>').join('')+'</div>';
   const html = '<h2>แอนิเมชันหน้าแรก</h2><p class="sub">ตั้งค่าเฉพาะเครื่องนี้</p>'+
     '<h3>แบบ</h3>'+row('id', ANIMS.map(x => [x.id, x.name]))+
-    '<h3>เอฟเฟกต์</h3>'+row('fx', ANIM_FX)+(A.fx === 'auto' ? '<p class="sub" style="margin-top:6px">'+(P.wxOff || !P.geo ? 'ต้องเปิดสภาพอากาศหน้าแรกก่อน (แตะ ดูอากาศ ข้างคำว่า วันนี้) ตอนนี้จึงยังไม่มีเอฟเฟกต์' : 'ฝนตกขึ้นฝน · หิมะตกขึ้นหิมะ · ลมแรงขึ้นใบไม้ปลิว · ช่วงซากุระบานในที่ที่อยู่ขึ้นซากุระ · นอกนั้นไม่มีเอฟเฟกต์ อัปเดตทุก 30 นาที')+'</p>' : '')+
+    '<h3>เอฟเฟกต์</h3>'+row('fx', ANIM_FX)+
     '<h3>แสง</h3>'+row('tm', ANIM_TM)+
     '<div class="srow" style="margin-top:14px"><span class="grow">แสดงแอนิเมชัน</span><button class="chip'+(A.on ? ' on' : '')+'" data-a="animpick" data-k="on" aria-pressed="'+A.on+'">'+(A.on ? 'เปิดอยู่' : 'ปิดอยู่')+'</button></div>'+
     '<button class="pri" style="width:100%;margin-top:16px" data-a="close">เสร็จ</button>';
@@ -421,7 +422,7 @@ function itemRow(i, mode){
   else if(i.st === 'done') right = '<span class="badge ok">'+esc(mins(+i.am||0))+'</span><span class="chk on" aria-hidden="true">'+CHECK+'</span>';
   else right = '<button class="link" data-a="replan" data-id="'+esc(i.id)+'">ยกเลิกข้าม</button>';
   const when = (mode === 'withdate' ? DS[wd(i.date)]+' '+thDate(i.date)+' · ' : '') + esc(i.t||'');
-  return '<div class="it '+cls+'"><span class="ic" style="background:'+colorOk(a.color)+'33">'+feImg(a.icon)+'</span>'+
+  return '<div class="it '+cls+'"><span class="ic" style="background:'+colorOk(a.color)+'">'+feImg(a.icon)+'</span>'+
     '<div data-a="edit" data-id="'+esc(i.id)+'" style="cursor:pointer"><div class="n">'+esc(a.name)+'</div><div class="t">'+when+' · '+(+i.m||0)+' นาที'+(i.ex?' · นอกแผน':'')+(i.st === 'skip' ? ' · ข้ามไป' : '')+'</div>'+(i.n?'<div class="note">'+esc(i.n)+'</div>':'')+'</div>'+
     '<div class="acts">'+right+'</div></div>';
 }
