@@ -28,8 +28,9 @@ const ICON_CATS = [
   ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
 ];
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
-const VERSION = '0.6.1', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
+const VERSION = '0.6.2', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
 const CHANGES = [
+  ['0.6.2', 'ตั้งค่า > กิจกรรมและเป้าหมาย: เป้าต่อสัปดาห์เปลี่ยนจากนาทีเป็นชั่วโมง เหมือนเป้าทั้งปี ใส่ทศนิยมได้ เช่น 5.5 = 5 ชั่วโมง 30 นาที (ค่าเดิมแปลงให้เอง)'],
   ['0.6.1', 'ไตรมาส: กรอกเป้าหมายชั่วโมงเองได้ (ไม่กรอกใช้เป้าทั้งปี ÷ 4) แสดง % = ชั่วโมงจริง ÷ เป้า และสีแนะนำ 80% ขึ้นไป เขียว · 50–79% เหลือง · ต่ำกว่า 50% แดง กดเลือกสถานะเองทับได้ · ทั้งปี: แก้เป้าชั่วโมงทั้งปีได้ในตาราง เห็น % ของแต่ละกิจกรรมและรวม ช่องไตรมาสบอกทั้งชั่วโมงและ %'],
   ['0.6.0', 'สรุปผลมีแบบ ไตรมาส: ตั้งเป้าหมายหลัก 1 ประโยคต่อกิจกรรม เห็นชั่วโมงที่ทำจริงอัตโนมัติ ประเมินสถานะตอนสิ้นไตรมาส เขียว ผ่าน / เหลือง ประคอง / แดง ปรับโครง พร้อมหมายเหตุ · ทั้งปี มีตารางภาพรวม 4 ไตรมาส (ชั่วโมงในช่อง สีตามสถานะ) และช่องเขียนบทสรุปปีกับทิศทางปีถัดไป · เป้ารายไตรมาสแบบเดิมย้ายมาเป็นเป้าหมายหลักของไตรมาสนั้นให้เอง'],
   ['0.5.2', 'เอาคำอธิบายเอฟเฟกต์ในปุ่มเฟืองออก · ไอคอนกิจกรรมแสดงสีที่เลือกเต็มสีทุกหน้า'],
@@ -469,7 +470,7 @@ function guideCard(){
 function helpBody(){
   return guideCard().replace('<button class="pri wide" data-a="tplsheet">วางแผนสัปดาห์นี้เลย</button>','')+
     '<h3>คำที่ใช้ในแอป</h3><dl class="gloss">'+
-    '<dt>กิจกรรม</dt><dd>สิ่งที่อยากทำให้สม่ำเสมอ เช่น อ่านหนังสือ ออกกำลังกาย ตั้งเป้านาทีต่อสัปดาห์และชั่วโมงทั้งปีได้ในหน้า ตั้งค่า</dd>'+
+    '<dt>กิจกรรม</dt><dd>สิ่งที่อยากทำให้สม่ำเสมอ เช่น อ่านหนังสือ ออกกำลังกาย ตั้งเป้าชั่วโมงต่อสัปดาห์และชั่วโมงทั้งปีได้ในหน้า ตั้งค่า (ใส่ทศนิยมได้ เช่น 5.5 = 5 ชั่วโมง 30 นาที)</dd>'+
     '<dt>แม่แบบ</dt><dd>ตารางสัปดาห์สำเร็จรูป ใช้ลงแผนทั้งสัปดาห์ได้ในครั้งเดียว มีได้หลายแบบ เช่น สัปดาห์เข้ากะเช้า กะบ่าย</dd>'+
     '<dt>วันหนัก</dt><dd>วันที่งานยุ่ง กดแล้วแผนวันนั้นจะเหลือแค่ขั้นต่ำของแต่ละกิจกรรม</dd>'+
     '<dt>ทำตามแผน %</dt><dd>จากรายการที่ถึงเวลาแล้ว ทำจริงกี่เปอร์เซ็นต์</dd>'+
@@ -583,7 +584,7 @@ function vStats(){
     h += '<h2>รายสัปดาห์</h2><div class="card">'+wks.map((w,k) => { const v = vals[k], p = wt ? clamp(v/wt*100,0,100) : 0;
       return '<div class="row" style="justify-content:space-between;font-size:14px"><span>'+thDate(ymd(w))+'</span><span class="sub">'+hrs(v)+(wt ? ' / '+hrs(wt) : '')+' ชม.</span></div><div class="prog"><i style="width:'+p+'%;background:var(--sky)"></i></div>'; }).join('')+'</div>';
   }
-  h += '<p class="hint">เป้ามาจาก นาทีต่อสัปดาห์ ของแต่ละกิจกรรม'+(statPer === 'month' ? ' คูณจำนวนสัปดาห์ในเดือน' : '')+' แก้ได้ในหน้า ตั้งค่า</p>';
+  h += '<p class="hint">เป้ามาจาก เป้าต่อสัปดาห์ (ชม.) ของแต่ละกิจกรรม'+(statPer === 'month' ? ' คูณจำนวนสัปดาห์ในเดือน' : '')+' แก้ได้ในหน้า ตั้งค่า</p>';
   return h;
 }
 /* ---------- ไตรมาสและภาพรวมปี ---------- */
@@ -672,10 +673,10 @@ function vSet(){
   const g = gemCfg();
   let h = '<div class="top"><div><p class="sub">แตะหัวข้อเพื่อเปิด</p><h1>ตั้งค่า</h1></div></div>'+banners();
   h += sec('help','วิธีใช้งาน','เริ่มใช้ใน 3 ขั้น และคำที่ใช้ในแอป')+'<div class="card">'+helpBody()+'</div></details>';
-  h += sec('acts','กิจกรรมและเป้าหมาย','สิ่งที่อยากทำ เป้าต่อสัปดาห์และทั้งปี')+'<div class="card"><p class="sub">แตะรูปเพื่อเลือกไอคอน (แยกเป็นหมวด เลื่อนดูได้) แตะสีเพื่อเปลี่ยนสี เป้านาทีต่อสัปดาห์ใช้คิดเป้ารายสัปดาห์และรายเดือน</p>'+S.acts.map((x,i) =>
+  h += sec('acts','กิจกรรมและเป้าหมาย','สิ่งที่อยากทำ เป้าต่อสัปดาห์และทั้งปี')+'<div class="card"><p class="sub">แตะรูปเพื่อเลือกไอคอน (แยกเป็นหมวด เลื่อนดูได้) แตะสีเพื่อเปลี่ยนสี เป้าใส่เป็นชั่วโมง ใส่ทศนิยมได้ เช่น 5.5 = 5 ชั่วโมง 30 นาที เป้าต่อสัปดาห์ใช้คิดเป้ารายสัปดาห์และรายเดือน</p>'+S.acts.map((x,i) =>
     '<div class="fgrid" style="padding:10px 0;border-top:'+(i?'1px solid var(--line)':'0')+'"><div class="full row"><button class="ghost" data-a="iconpick" data-i="'+i+'" aria-label="เลือกไอคอน" style="padding:4px 8px">'+feImg(x.icon,' style="width:30px;height:30px"')+'</button><input type="color" value="'+colorOk(x.color)+'" data-ai="'+i+'" data-k="color" aria-label="สี"><input class="grow" style="width:auto" value="'+esc(x.name)+'" data-ai="'+i+'" data-k="name" aria-label="ชื่อกิจกรรม"><button class="ghost sm" data-a="delact" data-i="'+i+'">ลบ</button></div>'+
-    '<div><label>นาทีต่อสัปดาห์</label><input type="number" inputmode="numeric" min="0" value="'+x.week+'" data-ai="'+i+'" data-k="week"></div>'+
-    '<div><label>เป้าทั้งปี (ชม.)</label><input type="number" inputmode="numeric" min="0" value="'+x.goalH+'" data-ai="'+i+'" data-k="goalH"></div>'+
+    '<div><label>เป้าต่อสัปดาห์ (ชม.)</label><input type="number" inputmode="decimal" min="0" step="any" value="'+(Math.round((+x.week||0)/60*100)/100)+'" data-ai="'+i+'" data-k="week" placeholder="เช่น 5.5"></div>'+
+    '<div><label>เป้าทั้งปี (ชม.)</label><input type="number" inputmode="decimal" min="0" step="any" value="'+x.goalH+'" data-ai="'+i+'" data-k="goalH"></div>'+
     '<div><label>เป้าจำนวนครั้ง (0 = ไม่ใช้)</label><input type="number" inputmode="numeric" min="0" value="'+x.goalN+'" data-ai="'+i+'" data-k="goalN"></div>'+
     '<div><label>ขั้นต่ำวันหนัก (นาที, 0 = ข้าม)</label><input type="number" inputmode="numeric" min="0" value="'+x.min+'" data-ai="'+i+'" data-k="min"></div></div>').join('')+
     '<button data-a="addact">+ เพิ่มกิจกรรม</button></div></details>';
@@ -1062,7 +1063,7 @@ async function geminiCall(cfg, text, onWait){
 function aiSummary(){
   const t = todayS(), y = +t.slice(0,4), mon = monday(new Date()), a = y+'-01-01', b = y+'-12-31';
   const weeks = [0,1,2,3].map(k => addDays(mon, -7*k));
-  return {วันนี้:t, ด้าน:S.acts.map(x => ({ชื่อ:x.name, เป้านาทีต่อสัปดาห์:x.week, เป้าชั่วโมงทั้งปี:x.goalH, ชั่วโมงทั้งปีที่ทำแล้ว:Math.round(doneMin(x.id,a,b)/6)/10,
+  return {วันนี้:t, ด้าน:S.acts.map(x => ({ชื่อ:x.name, เป้าชั่วโมงต่อสัปดาห์:Math.round((+x.week||0)/6)/10, เป้าชั่วโมงทั้งปี:x.goalH, ชั่วโมงทั้งปีที่ทำแล้ว:Math.round(doneMin(x.id,a,b)/6)/10,
     นาทีที่ทำ_4สัปดาห์ล่าสุด:weeks.map(m => doneMin(x.id, ymd(m), ymd(addDays(m,6)))), เปอร์เซ็นต์ทำตามแผนทั้งปี:adherence(x.id,a,b).pct,
     รายไตรมาส:[1,2,3,4].map(q => { const i = qInfo(y, q, x); return {ไตรมาส:'Q'+q, เป้าหมายชิ้นงาน:i.o.ms||'', ชั่วโมงที่ทำ:Math.round(i.m/6)/10, เป้าชั่วโมง:Math.round(i.tg/6)/10, เปอร์เซ็นต์:i.p, สถานะ:i.st ? QST[i.st][0]+(i.manual ? '' : ' (แนะนำจาก %)') : '', หมายเหตุ:i.o.n||''}; })})),
     ทำต่อเนื่องกี่วัน:streak(), เหลือที่วางแผนไว้สัปดาห์นี้:inWeek(mon).filter(i => i.st === 'plan').length};
@@ -1209,7 +1210,7 @@ document.addEventListener('change', e => {
   if(el.dataset.f === 'autobk'){ S.autoBk = el.checked; cfgTouch(); save(); toast(el.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); return; }
   if(el.dataset.f === 'wx'){ P.wxOff = !el.checked; savePrefs(); return; }
   if(el.dataset.f === 'alarm'){ S.alarm = clamp(+el.value||0, 0, 240); cfgTouch(); save(); return; }
-  if(el.dataset.ai !== undefined){ const x = S.acts[+el.dataset.ai], k = el.dataset.k; if(!x) return; x[k] = ['week','goalH','goalN','min'].includes(k) ? Math.max(0,+el.value||0) : k === 'color' ? colorOk(el.value) : el.value; cfgTouch(); save(); if(tab === 'stats') softRender(); return; }
+  if(el.dataset.ai !== undefined){ const x = S.acts[+el.dataset.ai], k = el.dataset.k; if(!x) return; x[k] = k === 'week' ? Math.max(0, Math.round((+el.value||0)*60)) : k === 'goalH' ? Math.max(0, Math.round((+el.value||0)*10)/10) : ['goalN','min'].includes(k) ? Math.max(0,+el.value||0) : k === 'color' ? colorOk(el.value) : el.value; cfgTouch(); save(); if(tab === 'stats') softRender(); return; }
   if(el.dataset.ri !== undefined){ const r = S.tpl[setTpl]?.rows[+el.dataset.ri], k = el.dataset.k; if(!r) return; r[k] = (k === 's' || k === 'm') ? +el.value||0 : el.value; cfgTouch(); save(); return; }
   if(el.dataset.qr !== undefined){ const o = qrGet(statYear, statQ, el.dataset.qr), k = el.dataset.k; if(k === 'tg'){ o.tg = Math.max(0, Math.round((+el.value||0)*10)/10); touch(o); save(); softRender(); return; } if(k !== 'ms' && k !== 'n') return; o[k] = el.value.trim(); touch(o); save(); return; }
   if(el.dataset.yr !== undefined){ const o = yrGet(statYear), k = el.dataset.yr; if(k !== 'sum' && k !== 'next') return; o[k] = el.value.trim(); touch(o); save(); return; }
