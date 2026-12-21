@@ -13,6 +13,7 @@
   --ok-ink:light-dark(#fff,#06301c);
   --warn-bg:light-dark(#fff1f5,#3a1d2e);
   --nav:light-dark(#ffffff,#071a2f);
+  --st-g:#1f9d63;--st-y:#f2c230;--st-r:#e0484d;--st-none:light-dark(#d8e0ee,#24507f);
   --hero:linear-gradient(135deg,light-dark(#dfeaff,#123a6b),light-dark(#ffe3ec,#3a1d4a));
 }
 :root[data-theme=light]{color-scheme:light}
@@ -89,9 +90,6 @@ nav.tabs button.on{color:var(--acc)}
 .chart .cur{fill:none;stroke:var(--sky)}
 .chart .lbl{fill:var(--ink)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
-.ms{display:flex;gap:10px;align-items:flex-start;padding:6px 0;color:var(--ink);font-size:15px}
-.ms input{margin-top:2px}
-.ms.d span{color:var(--mute);text-decoration:line-through}
 .trow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,1fr) 64px 40px;gap:6px;align-items:center;margin:6px 0}
 .trow input,.trow select{padding:6px;min-height:40px}
 .trow button{min-height:40px;padding:0}
@@ -161,7 +159,7 @@ button.round{width:44px;padding:0;border-radius:50%;font-weight:700;font-size:18
 .tool.col{flex-direction:column;align-items:stretch}
 .tool:first-of-type{border-top:0}
 .tool p{margin:2px 0 0}
-.segc{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card2);border-radius:12px;padding:4px;gap:4px;margin:14px 0 8px}
+.segc{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card2);border-radius:12px;padding:4px;gap:4px;margin:14px 0 8px}
 .segc button{min-height:38px;background:transparent;border-radius:9px;font-size:15px;color:var(--mute)}
 .segc button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .pnav{margin:4px 0}
@@ -221,3 +219,37 @@ input.sw:disabled{opacity:.45;cursor:default}
 .gear::after{content:'';position:absolute;inset:-4px}
 .gear svg{width:19px;height:19px}
 .chip[aria-pressed]{border:0;cursor:pointer}
+
+/* ไตรมาส: เขียว ผ่าน / เหลือง ประคอง / แดง ปรับโครง */
+.st-g{--st:var(--st-g);--st-ink:#fff}
+.st-y{--st:var(--st-y);--st-ink:#3a2a00}
+.st-r{--st:var(--st-r);--st-ink:#fff}
+.st-none{--st:var(--st-none)}
+.dot.st-g,.dot.st-y,.dot.st-r,.dot.st-none{background:var(--st)}
+.qcard{border-left:6px solid var(--st-none)}
+.qcard.st-g,.qcard.st-y,.qcard.st-r{border-left-color:var(--st)}
+.qcard label{margin-top:4px}
+.qpill{background:var(--st);color:var(--st-ink);border-radius:999px;padding:2px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.qio{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;font-variant-numeric:tabular-nums}
+.qio b{font-size:22px}
+.qst{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
+.qst button{display:flex;flex-direction:column;align-items:center;gap:0;min-height:52px;padding:6px 4px;background:transparent;border:2px solid var(--st);color:var(--ink);border-radius:12px;line-height:1.2}
+.qst button small{font-size:11px;color:var(--mute)}
+.qst button.on{background:var(--st);color:var(--st-ink)}
+.qst button.on small{color:inherit;opacity:.85}
+.yg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 52px;gap:6px;align-items:center;padding:4px 0;font-variant-numeric:tabular-nums}
+.yg .yn{grid-column:1/-1;margin-top:4px}
+.yh{padding-bottom:0}
+.yh span,.yf span{text-align:center;font-size:13px;color:var(--mute)}
+.yf{border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.yf .yn{font-size:13px;color:var(--mute)}
+.yn{display:flex;align-items:center;gap:6px;min-width:0;font-size:14px}
+.yn img{width:20px;height:20px;flex:none}
+.yn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yt{text-align:right;font-size:15px}
+.qc{min-height:40px;padding:0;border-radius:9px;font-size:14px;background:var(--card2);color:var(--ink);border:1px dashed var(--line)}
+.qc.st-g,.qc.st-y,.qc.st-r{background:var(--st);color:var(--st-ink);border-color:transparent;font-weight:600}
+.qline{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;background:none;border-radius:8px;padding:6px 0;min-height:0;color:var(--ink);font-size:15px}
+.qline .dot{margin-top:7px;flex:none}
+.qline small{display:block;color:var(--mute);font-size:13px}
+@media(max-width:360px){.qst small{display:none}}

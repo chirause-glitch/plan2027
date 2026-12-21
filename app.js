@@ -28,8 +28,9 @@ const ICON_CATS = [
   ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
 ];
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
-const VERSION = '0.5.2', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
+const VERSION = '0.6.0', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
 const CHANGES = [
+  ['0.6.0', 'สรุปผลมีแบบ ไตรมาส: ตั้งเป้าหมายหลัก 1 ประโยคต่อกิจกรรม เห็นชั่วโมงที่ทำจริงอัตโนมัติ ประเมินสถานะตอนสิ้นไตรมาส เขียว ผ่าน / เหลือง ประคอง / แดง ปรับโครง พร้อมหมายเหตุ · ทั้งปี มีตารางภาพรวม 4 ไตรมาส (ชั่วโมงในช่อง สีตามสถานะ) และช่องเขียนบทสรุปปีกับทิศทางปีถัดไป · เป้ารายไตรมาสแบบเดิมย้ายมาเป็นเป้าหมายหลักของไตรมาสนั้นให้เอง'],
   ['0.5.2', 'เอาคำอธิบายเอฟเฟกต์ในปุ่มเฟืองออก · ไอคอนกิจกรรมแสดงสีที่เลือกเต็มสีทุกหน้า'],
   ['0.5.1', 'แอนิเมชันหน้าแรกเล่นทันทีที่เปิดแอป ไม่ต้องสลับหน้าก่อน · เอฟเฟกต์แบบ ตามอากาศจริง (ค่าเริ่มต้น) ฝนตกขึ้นฝน ฝนฟ้าคะนองมีฟ้าแลบ หิมะตกขึ้นหิมะ ลมแรงขึ้นใบไม้ปลิว ช่วงซากุระบานในที่ที่อยู่ขึ้นซากุระ ยังเลือกเอฟเฟกต์เองได้ที่ปุ่มเฟือง'],
   ['0.5.0', 'หน้าแรกมีแอนิเมชันเด็กผู้ชายวิ่ง ปุ่มเฟืองเลือกเอฟเฟกต์ (หิมะ ใบไม้ ฝน ซากุระ) และแสงตามเวลาจริง กลางวัน เย็น กลางคืน · ถาม AI สำเร็จแล้วช่องพิมพ์จะว่าง · เอา AI ออกจากหน้าสรุปผล'],
@@ -76,13 +77,19 @@ const DEF_TPL = {
 
 /* ---------- สถานะ ---------- */
 let S, P, storeOK = true, dirty = false;
-const fresh = () => ({v:2, acts:structuredClone(DEF_ACTS), tpl:structuredClone(DEF_TPL), items:[], ms:[], alarm:10, off:[5,6], pet:'cat-face', autoBk:true, del:{}, cfgAt:0});
+const fresh = () => ({v:2, acts:structuredClone(DEF_ACTS), tpl:structuredClone(DEF_TPL), items:[], ms:[], qr:[], yr:[], alarm:10, off:[5,6], pet:'cat-face', autoBk:true, del:{}, cfgAt:0});
 function fix(o){
   const d = fresh();
   if(!o || typeof o !== 'object') return d;
   for(const k of Object.keys(d)) if(o[k] === undefined || o[k] === null) o[k] = d[k];
   if(!Array.isArray(o.items)) o.items = [];
   if(!Array.isArray(o.ms)) o.ms = [];
+  if(!Array.isArray(o.qr)) o.qr = [];
+  if(!Array.isArray(o.yr)) o.yr = [];
+  // เป้ารายไตรมาสแบบเดิม (หลายข้อ ติ๊กได้) ย้ายมาเป็นเป้าหมายหลักของไตรมาสนั้น ครั้งเดียว
+  if(o.ms.length){ const have = new Set(o.qr.map(x => x.id)), g = {};
+    for(const m of o.ms){ const q = +m.q, y = +m.y || 2027; if(!m.t || !m.a || !(q >= 1 && q <= 4)) continue; const id = qid(y, q, m.a); if(have.has(id)) continue; (g[id] ||= {id, y, q, a:m.a, ms:[], st:'', n:'', u:0}).ms.push(String(m.t)); }
+    for(const x of Object.values(g)){ x.ms = x.ms.join(' · '); o.qr.push(x); } }
   if(!Array.isArray(o.acts) || !o.acts.length) o.acts = d.acts;
   if(!o.tpl || typeof o.tpl !== 'object' || !Object.keys(o.tpl).length) o.tpl = d.tpl;
   for(const a of o.acts){ a.color = colorOk(a.color); if(!FE.has(a.icon)) a.icon = 'glowing-star'; for(const k of ['week','goalH','goalN','min']) a[k] = +a[k] || 0; }
@@ -109,6 +116,7 @@ const inWeek = mon => inRange(ymd(mon), ymd(addDays(mon,6)));
 let tab = 'today', wk = monday(new Date()), statYear = new Date().getFullYear(), chartAct = 'all', setTpl = null, undoBuf = null;
 let needLogin = false, syncing = false, syncErr = '', syncTimer = null;
 if(new Date() < new Date(2027,0,1)) statYear = 2027;
+let statQ = new Date() < new Date(2027,0,1) ? 1 : Math.floor(new Date().getMonth()/3)+1;
 const app = $('app');
 
 /* ---------- toast ---------- */
@@ -319,7 +327,7 @@ function merge(L, Rm){
   const pick = (a, b) => { const m = new Map(); for(const x of [...(a||[]), ...(b||[])]){ const o = m.get(x.id); if(!o || (x.u||0) > (o.u||0)) m.set(x.id, x); } return [...m.values()].filter(x => !(del[x.id] >= (x.u||0))); };
   const cfg = (L.cfgAt||0) >= (Rm.cfgAt||0) ? L : Rm;
   const old = Date.now() - 180*864e5; for(const k of Object.keys(del)) if(del[k] < old) delete del[k];
-  return fix({v:2, acts:cfg.acts, tpl:cfg.tpl, alarm:cfg.alarm, off:cfg.off, pet:cfg.pet, autoBk:cfg.autoBk, cfgAt:cfg.cfgAt||0, items:pick(L.items, Rm.items), ms:pick(L.ms, Rm.ms), del});
+  return fix({v:2, acts:cfg.acts, tpl:cfg.tpl, alarm:cfg.alarm, off:cfg.off, pet:cfg.pet, autoBk:cfg.autoBk, cfgAt:cfg.cfgAt||0, items:pick(L.items, Rm.items), ms:pick(L.ms, Rm.ms), qr:pick(L.qr, Rm.qr), yr:pick(L.yr, Rm.yr), del});
 }
 function scheduleSync(ms){ clearTimeout(syncTimer); if(P.mode === 'google') syncTimer = setTimeout(sync, ms); }
 async function sync(){
@@ -337,7 +345,7 @@ async function sync(){
     if(remote?.data && !S.replace) merged = merge(S, fix(remote.data));
     else {
       merged = fix(JSON.parse(before)); delete merged.replace;
-      if(remote?.data){ const now = Date.now(), have = new Set([...merged.items, ...merged.ms].map(x => x.id)); for(const x of [...(remote.data.items||[]), ...(remote.data.ms||[])]) if(!have.has(x.id)) merged.del[x.id] = now; }
+      if(remote?.data){ const now = Date.now(), have = new Set([...merged.items, ...merged.ms, ...merged.qr, ...merged.yr].map(x => x.id)); for(const x of [...(remote.data.items||[]), ...(remote.data.ms||[]), ...(remote.data.qr||[]), ...(remote.data.yr||[])]) if(!have.has(x.id)) merged.del[x.id] = now; }
     }
     if(P.carry){ delete P.carry; savePrefs(); }
     const changed = JSON.stringify(merged) !== before;
@@ -391,10 +399,10 @@ async function doRestore(id, btn){
   } catch(e){ toast('กู้คืนไม่สำเร็จ'); btn.disabled = false; }
 }
 function replaceAll(data){
-  const now = Date.now(), old = new Set([...S.items, ...S.ms].map(x => x.id));
+  const now = Date.now(), old = new Set([...S.items, ...S.ms, ...S.qr, ...S.yr].map(x => x.id));
   const n = fix(JSON.parse(JSON.stringify(data)));
   n.del = {}; for(const id of old) n.del[id] = now;
-  for(const x of [...n.items, ...n.ms]){ x.u = now; delete n.del[x.id]; }
+  for(const x of [...n.items, ...n.ms, ...n.qr, ...n.yr]){ x.u = now; delete n.del[x.id]; }
   n.cfgAt = now; n.replace = true; S = n; save(); render();
 }
 
@@ -454,7 +462,7 @@ function guideCard(){
   return '<div class="card guide"><h3 style="margin-top:0">เริ่มใช้ใน 3 ขั้น</h3><ol class="steps3">'+
     '<li><b>วางแผน</b><span>ไปที่แท็บ สัปดาห์ แล้วกด ลงตารางจากแม่แบบ แอปจะลงตารางทั้งสัปดาห์ให้</span></li>'+
     '<li><b>ติ๊กว่าทำแล้ว</b><span>ทุกวันเปิดหน้านี้ กดปุ่มวงกลม ✓ เมื่อทำเสร็จ หรือ ข้าม ถ้าไม่ได้ทำ</span></li>'+
-    '<li><b>ดูผล</b><span>แท็บ สรุปผล บอกว่าทำได้กี่ชั่วโมง เทียบเป้ารายสัปดาห์ รายเดือน และทั้งปี</span></li></ol>'+
+    '<li><b>ดูผล</b><span>แท็บ สรุปผล บอกว่าทำได้กี่ชั่วโมง เทียบเป้ารายสัปดาห์ รายเดือน ไตรมาส และทั้งปี</span></li></ol>'+
     '<button class="pri wide" data-a="tplsheet">วางแผนสัปดาห์นี้เลย</button></div>';
 }
 function helpBody(){
@@ -463,7 +471,8 @@ function helpBody(){
     '<dt>กิจกรรม</dt><dd>สิ่งที่อยากทำให้สม่ำเสมอ เช่น อ่านหนังสือ ออกกำลังกาย ตั้งเป้านาทีต่อสัปดาห์และชั่วโมงทั้งปีได้ในหน้า ตั้งค่า</dd>'+
     '<dt>แม่แบบ</dt><dd>ตารางสัปดาห์สำเร็จรูป ใช้ลงแผนทั้งสัปดาห์ได้ในครั้งเดียว มีได้หลายแบบ เช่น สัปดาห์เข้ากะเช้า กะบ่าย</dd>'+
     '<dt>วันหนัก</dt><dd>วันที่งานยุ่ง กดแล้วแผนวันนั้นจะเหลือแค่ขั้นต่ำของแต่ละกิจกรรม</dd>'+
-    '<dt>ทำตามแผน %</dt><dd>จากรายการที่ถึงเวลาแล้ว ทำจริงกี่เปอร์เซ็นต์</dd></dl>';
+    '<dt>ทำตามแผน %</dt><dd>จากรายการที่ถึงเวลาแล้ว ทำจริงกี่เปอร์เซ็นต์</dd>'+
+    '<dt>สถานะไตรมาส</dt><dd>ประเมินเองตอนสิ้นไตรมาส ที่ สรุปผล > ไตรมาส: เขียว ผ่าน ทำได้ตามเป้า · เหลือง ประคอง มีความคืบหน้าแต่ยังไม่ครบ · แดง ปรับโครง แทบไม่คืบ ต้องทบทวนหรือพักกิจกรรมนี้</dd></dl>';
 }
 function vToday(){
   const t = todayS(), mon = monday(new Date());
@@ -532,12 +541,13 @@ function weekTools(){
 let statPer = null, statOff = 0;
 function statHead(lbl, prev, next){
   return '<div class="top"><div><p class="sub">ทำได้ตามเป้าแค่ไหน</p><h1>สรุปผล</h1></div><button class="sm" data-a="export">Excel / PDF</button></div>'+banners()+
-    '<div class="segc" role="tablist">'+[['week','สัปดาห์'],['month','เดือน'],['year','ทั้งปี']].map(([k,n]) => '<button role="tab" aria-selected="'+(statPer === k)+'" class="'+(statPer === k ? 'on' : '')+'" data-a="period" data-k="'+k+'">'+n+'</button>').join('')+'</div>'+
+    '<div class="segc" role="tablist">'+[['week','สัปดาห์'],['month','เดือน'],['quarter','ไตรมาส'],['year','ทั้งปี']].map(([k,n]) => '<button role="tab" aria-selected="'+(statPer === k)+'" class="'+(statPer === k ? 'on' : '')+'" data-a="period" data-k="'+k+'">'+n+'</button>').join('')+'</div>'+
     '<div class="row pnav"><button class="sm" data-a="'+prev+'" aria-label="ก่อนหน้า">‹</button><b class="grow" style="text-align:center">'+lbl+'</b><button class="sm" data-a="'+next+'" aria-label="ถัดไป">›</button></div>';
 }
 function vStats(){
-  if(!statPer) statPer = ['week','month','year'].includes(P.statPer) ? P.statPer : 'week';
+  if(!statPer) statPer = ['week','month','quarter','year'].includes(P.statPer) ? P.statPer : 'week';
   if(statPer === 'year') return vYear();
+  if(statPer === 'quarter') return vQuarter();
   const now = new Date();
   let from, to, lbl, scale;
   if(statPer === 'week'){
@@ -575,12 +585,56 @@ function vStats(){
   h += '<p class="hint">เป้ามาจาก นาทีต่อสัปดาห์ ของแต่ละกิจกรรม'+(statPer === 'month' ? ' คูณจำนวนสัปดาห์ในเดือน' : '')+' แก้ได้ในหน้า ตั้งค่า</p>';
   return h;
 }
+/* ---------- ไตรมาสและภาพรวมปี ---------- */
+const QST = {g:['ผ่าน','On Track'], y:['ประคอง','Partial'], r:['ปรับโครง','ต้องทบทวน']};
+function qid(y, q, a){ return 'q'+y+'-'+q+'-'+a; }
+const qRange = (y, q) => [y+'-'+pad(q*3-2)+'-01', y+'-'+pad(q*3)+'-'+pad(daysIn(y, q*3-1))];
+const qLabel = (y, q) => 'Q'+q+' · '+MON[q*3-3]+' – '+MON[q*3-1]+' '+(y+543);
+const qrOf = (y, q, a) => S.qr.find(x => x.id === qid(y, q, a));
+function qrGet(y, q, a){ let o = qrOf(y, q, a); if(!o){ o = {id:qid(y, q, a), y, q, a, ms:'', st:'', n:'', u:0}; S.qr.push(o); } return o; }
+function yrGet(y){ let o = S.yr.find(x => x.id === 'y'+y); if(!o){ o = {id:'y'+y, y, sum:'', next:'', u:0}; S.yr.push(o); } return o; }
+function vQuarter(){
+  const y = statYear, q = statQ, [from, to] = qRange(y, q), wks = (Math.round((parse(to) - parse(from))/864e5) + 1)/7;
+  const tot = doneMin('', from, to), tgt = S.acts.reduce((s,x) => s + (+x.week||0)*wks, 0);
+  const rated = S.acts.filter(x => qrOf(y, q, x.id)?.st).length;
+  let h = statHead(qLabel(y, q), 'qprev', 'qnext');
+  h += '<div class="kpis" style="margin:12px 0"><div class="kpi card"><b>'+hrs(tot)+'</b><span>ชั่วโมงที่ลงไป</span></div><div class="kpi card"><b>'+(tgt ? Math.round(tot/tgt*100) : 0)+'%</b><span>ของเป้า '+hrs(tgt)+' ชม.</span></div><div class="kpi card"><b>'+rated+'/'+S.acts.length+'</b><span>ประเมินแล้ว</span></div></div>';
+  for(const x of S.acts){
+    const o = qrOf(y, q, x.id) || {}, m = doneMin(x.id, from, to), g = (+x.week||0)*wks, p = g ? Math.round(m/g*100) : 0, k = esc(x.id);
+    h += '<div class="card qcard'+(o.st ? ' st-'+o.st : '')+'"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">'+aname(x)+(o.st ? '<span class="qpill st-'+o.st+'">'+QST[o.st][0]+'</span>' : '')+'</div>'+
+      '<div class="qio"><span class="sub">ชั่วโมงที่ลงไป</span><span><b>'+hrs(m)+'</b>'+(g ? ' / '+hrs(g) : '')+' ชม.'+(g ? ' · '+p+'%' : '')+'</span></div>'+
+      '<div class="prog"><i style="width:'+clamp(p,0,100)+'%;background:'+colorOk(x.color)+'"></i></div>'+
+      '<label for="qm-'+k+'">เป้าหมายหลัก (Milestone)</label><input id="qm-'+k+'" data-qr="'+k+'" data-k="ms" maxlength="140" value="'+esc(o.ms||'')+'" placeholder="1 ประโยค เช่น ส่งงานชิ้นแรกให้เสร็จ">'+
+      '<label style="margin-top:10px">สถานะตอนสิ้นไตรมาส</label><div class="qst" role="group" aria-label="สถานะ">'+['g','y','r'].map(v => '<button class="st-'+v+(o.st === v ? ' on' : '')+'" aria-pressed="'+(o.st === v)+'" data-a="qst" data-id="'+k+'" data-v="'+v+'"><b>'+QST[v][0]+'</b><small>'+QST[v][1]+'</small></button>').join('')+'</div>'+
+      '<label for="qn-'+k+'" style="margin-top:10px">หมายเหตุ/บริบท</label><input id="qn-'+k+'" data-qr="'+k+'" data-k="n" maxlength="200" value="'+esc(o.n||'')+'" placeholder="เช่น ไตรมาสนี้ทำโอทีเยอะ เลยได้ชั่วโมงน้อย"></div>';
+  }
+  h += '<p class="hint">ชั่วโมงดึงจากบันทึกที่ติ๊กว่าทำแล้วเอง ประเมินสีแค่ตอนสิ้นไตรมาส ไม่ต้องประเมินรายสัปดาห์หรือรายเดือน กดสีเดิมซ้ำเพื่อล้าง</p>';
+  return h;
+}
+function yearGrid(y){
+  const Q = [1,2,3,4], rng = Q.map(q => qRange(y, q)), cnt = {g:0, y:0, r:0}, colT = [0,0,0,0];
+  const rows = S.acts.map(x => { let sum = 0;
+    const cells = Q.map((q,k) => { const m = doneMin(x.id, rng[k][0], rng[k][1]), st = qrOf(y, q, x.id)?.st || ''; sum += m; colT[k] += m; if(cnt[st] !== undefined) cnt[st]++;
+      return '<button class="qc'+(st ? ' st-'+st : '')+'" data-a="goq" data-q="'+q+'" aria-label="'+esc(x.name)+' Q'+q+' '+hrs(m)+' ชั่วโมง '+(st ? QST[st][0] : 'ยังไม่ประเมิน')+'">'+(m ? hrs(m) : '–')+'</button>'; }).join('');
+    return '<div class="yg"><span class="yn">'+feImg(x.icon)+'<span>'+esc(x.name)+'</span></span>'+cells+'<b class="yt">'+hrs(sum)+'</b></div>'; }).join('');
+  const all = colT.reduce((s,v) => s+v, 0), none = S.acts.length*4 - cnt.g - cnt.y - cnt.r;
+  return '<h2>ภาพรวม 4 ไตรมาส</h2><div class="card"><div class="yg yh">'+Q.map(q => '<span>Q'+q+'</span>').join('')+'<span>รวม</span></div>'+rows+
+    '<div class="yg yf"><span class="yn">รวมทุกกิจกรรม (ชม.)</span>'+colT.map(v => '<span>'+hrs(v)+'</span>').join('')+'<b class="yt">'+hrs(all)+'</b></div>'+
+    '<div class="legend" style="margin-top:10px">'+['g','y','r'].map(k => '<span><span class="dot st-'+k+'"></span> '+QST[k][0]+' '+cnt[k]+'</span>').join('')+'<span><span class="dot st-none"></span> ยังไม่ประเมิน '+none+'</span></div>'+
+    '<p class="sub" style="margin:6px 0 0;font-size:13px">ตัวเลขในช่อง = ชั่วโมงที่ลงไป (ชม.) · สีช่อง = สถานะที่ประเมิน · แตะช่องเพื่อเปิดไตรมาสนั้น</p></div>';
+}
+function yearNotes(y){
+  const o = S.yr.find(x => x.id === 'y'+y) || {};
+  return '<h2>บทสรุปปี '+(y+543)+'</h2><div class="card"><label for="yrsum">บทสรุปภาพรวมรายปี</label><textarea id="yrsum" rows="4" data-yr="sum" placeholder="ปีนี้เป็นอย่างไร อะไรได้ผล อะไรไม่ได้ผล">'+esc(o.sum||'')+'</textarea>'+
+    '<label for="yrnext" style="margin-top:10px">ทิศทางปีถัดไป</label><textarea id="yrnext" rows="3" data-yr="next" placeholder="ปีหน้าจะเน้น เพิ่ม หรือพักอะไร">'+esc(o.next||'')+'</textarea></div>';
+}
 function vYear(){
   const y = statYear, a = y+'-01-01', b = y+'-12-31', frac = yearFrac(y);
   const totMin = doneMin('', a, b), adh = adherence('', a, b);
   const goalTot = S.acts.reduce((s,x) => s + (+x.goalH||0), 0);
   let h = statHead('ปี พ.ศ. '+(y+543), 'yprev', 'ynext');
   h += '<div class="kpis" style="margin:14px 0"><div class="kpi card"><b>'+hrs(totMin)+'</b><span>ชั่วโมงที่ทำได้</span></div><div class="kpi card"><b>'+(goalTot ? Math.round(totMin/60/goalTot*100) : 0)+'%</b><span>ของเป้าทั้งปี</span></div><div class="kpi card"><b>'+(adh.pct === null ? '–' : adh.pct+'%')+'</b><span>ทำตามแผน ('+adh.d+'/'+adh.p+')</span></div></div>';
+  h += yearGrid(y) + yearNotes(y);
   h += '<h2>ชั่วโมงต่อสัปดาห์</h2><div class="card"><div class="row" style="margin-bottom:8px">'+
     ['all',...S.acts.map(x => x.id)].map(id => '<button class="chip'+(chartAct === id ? ' on' : '')+'" data-a="chart" data-id="'+esc(id)+'">'+(id === 'all' ? 'ทุกกิจกรรม' : feImg(act(id).icon)+esc(act(id).name))+'</button>').join('')+
     '</div><svg class="chart" id="cw" height="180" role="img" aria-label="กราฟชั่วโมงต่อสัปดาห์"></svg></div>';
@@ -588,14 +642,14 @@ function vYear(){
   h += '<h2>แต่ละกิจกรรม</h2>';
   for(const x of S.acts){
     const m = doneMin(x.id, a, b), g = (+x.goalH||0)*60, p = g ? Math.round(m/g*100) : 0, ad = adherence(x.id, a, b);
-    const n = doneN(x.id, a, b), ms = S.ms.filter(o => o.a === x.id && (+o.y||y) === y).sort((p1,p2) => p1.q-p2.q), msd = ms.filter(o => o.d).length;
+    const n = doneN(x.id, a, b), qs = [1,2,3,4].map(q => qrOf(y, q, x.id)).filter(o => o && (o.ms || o.st || o.n));
     const pace = g ? m - g*frac : 0;
     h += '<div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:18px">'+aname(x)+'</b><b style="font-size:22px">'+p+'%</b></div>'+
       '<div class="prog"><i style="width:'+clamp(p,0,100)+'%;background:'+colorOk(x.color)+'"></i></div>'+
       '<p class="sub">'+hrs(m)+' จาก '+hrs(g)+' ชม. · '+n+' ครั้ง'+(x.goalN ? ' จาก '+x.goalN+' ครั้ง ('+Math.round(n/x.goalN*100)+'%)' : '')+' · ทำตามแผน '+(ad.pct === null ? '–' : ad.pct+'%')+'</p>'+
       (g && frac > 0 && frac < 1 ? '<p class="sub">'+(pace >= 0 ? 'นำหน้าเป้า '+hrs(pace)+' ชม.' : 'ตามหลังเป้า '+hrs(-pace)+' ชม.')+'</p>' : '')+
-      '<h3 class="row" style="justify-content:space-between"><span>เป้ารายไตรมาส'+(ms.length ? ' '+msd+'/'+ms.length+' ('+Math.round(msd/ms.length*100)+'%)' : '')+'</span><button class="ghost sm" data-a="msedit" data-id="'+esc(x.id)+'">แก้เป้า</button></h3>'+
-      (ms.length ? ms.map(o => '<label class="ms'+(o.d?' d':'')+'"><input type="checkbox" data-a="ms" data-id="'+esc(o.id)+'"'+(o.d?' checked':'')+'><span><b>Q'+o.q+'</b> '+esc(o.t)+'</span></label>').join('') : '<p class="empty">ยังไม่มีเป้ารายไตรมาส</p>')+'</div>';
+      '<h3>เป้าหมายรายไตรมาส</h3>'+
+      (qs.length ? qs.map(o => '<button class="qline" data-a="goq" data-q="'+o.q+'"><span class="dot st-'+(o.st||'none')+'"></span><span><b>Q'+o.q+'</b> '+esc(o.ms || '–')+(o.n ? '<small>'+esc(o.n)+'</small>' : '')+'</span></button>').join('') : '<p class="empty">ยังไม่มี ตั้งได้ที่ สรุปผล > ไตรมาส</p>')+'</div>';
   }
   return h;
 }
@@ -912,8 +966,10 @@ function buildReport(pr){
     return {x, planned:its.filter(i => !i.ex).length, done:done.length, skip:its.filter(i => i.st === 'skip').length, hours:Math.round(m/6)/10, goal:Math.round(goal*10)/10, pct:goal ? Math.round(m/60/goal*100) : 0, adh:ad.pct};
   });
   const log = inRange(pr.from, pr.to);
-  const ms = S.ms.filter(o => (!pr.y || (+o.y||pr.y) === pr.y) && (!pr.q || o.q === pr.q));
-  return {pr, rows, log, ms, tot:rows.reduce((s,r) => s + r.hours, 0)};
+  const qs = S.qr.filter(o => (o.ms || o.st || o.n) && act(o.a) && (([a, b]) => a <= pr.to && b >= pr.from)(qRange(o.y, o.q))).sort((p,q) => p.y-q.y || p.q-q.q || S.acts.indexOf(act(p.a)) - S.acts.indexOf(act(q.a)))
+    .map(o => { const [a, b] = qRange(o.y, o.q); return {o, label:'Q'+o.q+'/'+(o.y+543), name:act(o.a).name, hours:Math.round(doneMin(o.a, a, b)/6)/10, st:o.st ? QST[o.st][0] : ''}; });
+  const yr = pr.y && !pr.q ? S.yr.find(x => x.id === 'y'+pr.y) : null;
+  return {pr, rows, log, qs, yr, tot:rows.reduce((s,r) => s + r.hours, 0)};
 }
 const ST_TH = {plan:'วางแผนไว้', done:'ทำแล้ว', skip:'ไม่ได้ทำ'};
 function excelFor(R){
@@ -923,7 +979,8 @@ function excelFor(R){
     ...R.rows.map(r => [r.x.name, r.hours, r.goal, r.pct, r.done, r.planned, r.skip, r.adh ?? ''])];
   const sheets = [{name:'สรุป', cols:[24,14,16,12,12,14,10,14], rows:sum},
     {name:'บันทึก', cols:[12,8,18,14,14,12,30], rows:[['วันที่','เวลา','กิจกรรม','นาทีที่วางแผน','นาทีที่ทำจริง','สถานะ','โน้ต'].map(B), ...R.log.map(i => [i.date, i.t||'', act(i.a).name, +i.m||0, i.st === 'done' ? +i.am||0 : 0, ST_TH[i.st]||'', i.n||''])]}];
-  if(R.ms.length) sheets.push({name:'เป้ารายไตรมาส', cols:[18,8,50,10], rows:[['กิจกรรม','ไตรมาส','เป้า','สำเร็จ'].map(B), ...R.ms.sort((a,b) => a.q-b.q).map(o => [act(o.a).name, 'Q'+o.q, o.t, o.d ? 'ใช่' : ''])]});
+  if(R.qs.length) sheets.push({name:'รายไตรมาส', cols:[10,18,44,12,12,40], rows:[['ไตรมาส','กิจกรรม','เป้าหมายหลัก','ชั่วโมงจริง','สถานะ','หมายเหตุ'].map(B), ...R.qs.map(r => [r.label, r.name, r.o.ms||'', r.hours, r.st, r.o.n||''])]});
+  if(R.yr && (R.yr.sum || R.yr.next)) sheets.push({name:'บทสรุปปี', cols:[24,80], rows:[[B('บทสรุปภาพรวมรายปี'), R.yr.sum||''], [B('ทิศทางปีถัดไป'), R.yr.next||'']]});
   return xlsx(sheets);
 }
 function printReport(R){
@@ -931,7 +988,8 @@ function printReport(R){
   let h = '<h1>สรุปความคืบหน้า</h1><p>'+esc(R.pr.label)+' · ส่งออกเมื่อ '+esc(stamp())+' · ชั่วโมงรวม '+esc(Math.round(R.tot*10)/10)+'</p><h2>แต่ละด้าน</h2>'+
     R.rows.map(r => '<div class="rb"><span>'+esc(r.x.name)+'</span><span class="rt"><span style="width:'+clamp(r.pct,0,100)+'%;background:'+colorOk(r.x.color)+'"></span></span><b>'+esc(r.pct)+'%</b></div>').join('')+
     tb(['กิจกรรม','ชั่วโมง','เป้า (ชม.)','ครั้งที่ทำ','วางแผน','% ทำตามแผน'], R.rows.map(r => [r.x.name, r.hours, r.goal, r.done, r.planned, r.adh === null ? '–' : r.adh+'%']), [1,2,3,4,5]);
-  if(R.ms.length) h += '<h2>เป้ารายไตรมาส</h2>'+tb(['กิจกรรม','ไตรมาส','เป้า','สำเร็จ'], R.ms.map(o => [act(o.a).name, 'Q'+o.q, o.t, o.d ? '✓' : '']), []);
+  if(R.qs.length) h += '<h2>รายไตรมาส</h2>'+tb(['ไตรมาส','กิจกรรม','เป้าหมายหลัก','ชั่วโมงจริง','สถานะ','หมายเหตุ'], R.qs.map(r => [r.label, r.name, r.o.ms||'', r.hours, r.st, r.o.n||'']), [3]);
+  if(R.yr && (R.yr.sum || R.yr.next)) h += '<h2>บทสรุปปี</h2>'+(R.yr.sum ? '<p><b>บทสรุปภาพรวมรายปี:</b> '+esc(R.yr.sum)+'</p>' : '')+(R.yr.next ? '<p><b>ทิศทางปีถัดไป:</b> '+esc(R.yr.next)+'</p>' : '');
   h += '<h2>บันทึก ('+R.log.length+')</h2>'+tb(['วันที่','เวลา','กิจกรรม','วางแผน','ทำจริง','สถานะ','โน้ต'], R.log.map(i => [i.date, i.t||'', act(i.a).name, (+i.m||0)+' นาที', i.st === 'done' ? (+i.am||0)+' นาที' : '', ST_TH[i.st]||'', i.n||'']), []);
   $('report').innerHTML = h;
   const old = document.title; document.title = 'plan-'+R.pr.key;
@@ -963,19 +1021,6 @@ async function doExport(kind){
   else { closeSheet(); printReport(R); }
 }
 
-/* ---------- เป้ารายไตรมาส ---------- */
-function msSheet(aid){
-  const y = statYear, list = S.ms.filter(o => o.a === aid && (+o.y||y) === y).sort((a,b) => a.q-b.q);
-  sheet('<h2>เป้ารายไตรมาส: '+esc(act(aid).name)+' ปี '+(y+543)+'</h2>'+
-    (list.length ? list.map(o => '<div class="srow"><span class="grow"><b>Q'+o.q+'</b> '+esc(o.t)+'</span><button class="ghost sm" data-a="msdel" data-id="'+esc(o.id)+'" data-aid="'+esc(aid)+'">ลบ</button></div>').join('') : '<p class="empty">ยังไม่มี</p>')+
-    '<form id="mf" class="fgrid" style="margin-top:12px"><div><label for="mq">ไตรมาส</label><select id="mq">'+[1,2,3,4].map(v => '<option value="'+v+'">Q'+v+'</option>').join('')+'</select></div><div class="full"><label for="mt">เป้า</label><input id="mt" required placeholder="เช่น อ่านจบ 3 เล่ม"></div>'+
-    '<div class="full row"><button class="pri grow" type="submit">เพิ่ม</button><button type="button" class="ghost" data-a="close">ปิด</button></div></form>', el => {
-      el.querySelector('#mf').addEventListener('submit', e => {
-        e.preventDefault(); const t = el.querySelector('#mt').value.trim(); if(!t) return;
-        S.ms.push(touch({id:'m'+uid(), a:aid, q:+el.querySelector('#mq').value, t, d:false, y})); save(); render(); msSheet(aid);
-      });
-    });
-}
 function iconSheet(i){
   const cur = S.acts[i]?.icon;
   sheet('<h2>เลือกไอคอน</h2><p class="sub">เลื่อนลงเพื่อดูหมวดอื่น</p>'+ICON_CATS.map(([t, list]) => '<section><h3 class="icat">'+esc(t)+'</h3><div class="pets">'+list.map(n => '<label><input type="radio" name="ic" value="'+n+'"'+(cur === n ? ' checked' : '')+' data-a="iconset" data-i="'+i+'">'+feImg(n)+'</label>').join('')+'</div></section>').join('')+
@@ -1008,7 +1053,7 @@ function aiSummary(){
   const weeks = [0,1,2,3].map(k => addDays(mon, -7*k));
   return {วันนี้:t, ด้าน:S.acts.map(x => ({ชื่อ:x.name, เป้านาทีต่อสัปดาห์:x.week, เป้าชั่วโมงทั้งปี:x.goalH, ชั่วโมงทั้งปีที่ทำแล้ว:Math.round(doneMin(x.id,a,b)/6)/10,
     นาทีที่ทำ_4สัปดาห์ล่าสุด:weeks.map(m => doneMin(x.id, ymd(m), ymd(addDays(m,6)))), เปอร์เซ็นต์ทำตามแผนทั้งปี:adherence(x.id,a,b).pct,
-    เป้ารายไตรมาส:S.ms.filter(o => o.a === x.id && (+o.y||y) === y).map(o => 'Q'+o.q+' '+o.t+(o.d ? ' (สำเร็จ)' : ''))})),
+    รายไตรมาส:[1,2,3,4].map(q => { const o = qrOf(y, q, x.id), [qa, qb] = qRange(y, q); return {ไตรมาส:'Q'+q, เป้าหมายหลัก:o?.ms||'', ชั่วโมงที่ทำ:Math.round(doneMin(x.id, qa, qb)/6)/10, สถานะ:o?.st ? QST[o.st][0] : '', หมายเหตุ:o?.n||''}; })})),
     ทำต่อเนื่องกี่วัน:streak(), เหลือที่วางแผนไว้สัปดาห์นี้:inWeek(mon).filter(i => i.st === 'plan').length};
 }
 function aiCard(){
@@ -1113,9 +1158,10 @@ document.addEventListener('click', async e => {
     case 'yprev': statYear--; render(); break;
     case 'ynext': statYear++; render(); break;
     case 'chart': chartAct = id; render(); break;
-    case 'ms': { const o = S.ms.find(x => x.id === id); if(o){ o.d = b.checked; touch(o); save(); render(); } break; }
-    case 'msedit': msSheet(id); break;
-    case 'msdel': { const now = Date.now(); S.ms = S.ms.filter(o => { if(o.id === id){ S.del[o.id] = now; return false; } return true; }); save(); render(); msSheet(b.dataset.aid); break; }
+    case 'qprev': if(--statQ < 1){ statQ = 4; statYear--; } render(); break;
+    case 'qnext': if(++statQ > 4){ statQ = 1; statYear++; } render(); break;
+    case 'qst': { const o = qrGet(statYear, statQ, id); o.st = o.st === b.dataset.v ? '' : b.dataset.v; touch(o); save(); render(); break; }
+    case 'goq': statQ = +b.dataset.q; statPer = 'quarter'; P.statPer = statPer; savePrefs(); render(); try { scrollTo(0,0); } catch(x){} break;
     case 'export': exportSheet(); break;
     case 'xxlsx': doExport('xlsx'); break;
     case 'xpdf': doExport('pdf'); break;
@@ -1152,6 +1198,8 @@ document.addEventListener('change', e => {
   if(el.dataset.f === 'alarm'){ S.alarm = clamp(+el.value||0, 0, 240); cfgTouch(); save(); return; }
   if(el.dataset.ai !== undefined){ const x = S.acts[+el.dataset.ai], k = el.dataset.k; if(!x) return; x[k] = ['week','goalH','goalN','min'].includes(k) ? Math.max(0,+el.value||0) : k === 'color' ? colorOk(el.value) : el.value; cfgTouch(); save(); return; }
   if(el.dataset.ri !== undefined){ const r = S.tpl[setTpl]?.rows[+el.dataset.ri], k = el.dataset.k; if(!r) return; r[k] = (k === 's' || k === 'm') ? +el.value||0 : el.value; cfgTouch(); save(); return; }
+  if(el.dataset.qr !== undefined){ const o = qrGet(statYear, statQ, el.dataset.qr), k = el.dataset.k; if(k !== 'ms' && k !== 'n') return; o[k] = el.value.trim(); touch(o); save(); return; }
+  if(el.dataset.yr !== undefined){ const o = yrGet(statYear), k = el.dataset.yr; if(k !== 'sum' && k !== 'next') return; o[k] = el.value.trim(); touch(o); save(); return; }
   if(el.dataset.tk === 'name' && S.tpl[setTpl]){ S.tpl[setTpl].name = el.value; cfgTouch(); save(); }
 });
 document.addEventListener('toggle', e => { const d = e.target; if(d.dataset?.sec){ d.open ? openSec.add(d.dataset.sec) : openSec.delete(d.dataset.sec); } }, true);
