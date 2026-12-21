@@ -28,8 +28,9 @@ const ICON_CATS = [
   ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
 ];
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
-const VERSION = '0.6.0', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
+const VERSION = '0.6.1', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
 const CHANGES = [
+  ['0.6.1', 'ไตรมาส: กรอกเป้าหมายชั่วโมงเองได้ (ไม่กรอกใช้เป้าทั้งปี ÷ 4) แสดง % = ชั่วโมงจริง ÷ เป้า และสีแนะนำ 80% ขึ้นไป เขียว · 50–79% เหลือง · ต่ำกว่า 50% แดง กดเลือกสถานะเองทับได้ · ทั้งปี: แก้เป้าชั่วโมงทั้งปีได้ในตาราง เห็น % ของแต่ละกิจกรรมและรวม ช่องไตรมาสบอกทั้งชั่วโมงและ %'],
   ['0.6.0', 'สรุปผลมีแบบ ไตรมาส: ตั้งเป้าหมายหลัก 1 ประโยคต่อกิจกรรม เห็นชั่วโมงที่ทำจริงอัตโนมัติ ประเมินสถานะตอนสิ้นไตรมาส เขียว ผ่าน / เหลือง ประคอง / แดง ปรับโครง พร้อมหมายเหตุ · ทั้งปี มีตารางภาพรวม 4 ไตรมาส (ชั่วโมงในช่อง สีตามสถานะ) และช่องเขียนบทสรุปปีกับทิศทางปีถัดไป · เป้ารายไตรมาสแบบเดิมย้ายมาเป็นเป้าหมายหลักของไตรมาสนั้นให้เอง'],
   ['0.5.2', 'เอาคำอธิบายเอฟเฟกต์ในปุ่มเฟืองออก · ไอคอนกิจกรรมแสดงสีที่เลือกเต็มสีทุกหน้า'],
   ['0.5.1', 'แอนิเมชันหน้าแรกเล่นทันทีที่เปิดแอป ไม่ต้องสลับหน้าก่อน · เอฟเฟกต์แบบ ตามอากาศจริง (ค่าเริ่มต้น) ฝนตกขึ้นฝน ฝนฟ้าคะนองมีฟ้าแลบ หิมะตกขึ้นหิมะ ลมแรงขึ้นใบไม้ปลิว ช่วงซากุระบานในที่ที่อยู่ขึ้นซากุระ ยังเลือกเอฟเฟกต์เองได้ที่ปุ่มเฟือง'],
@@ -472,7 +473,7 @@ function helpBody(){
     '<dt>แม่แบบ</dt><dd>ตารางสัปดาห์สำเร็จรูป ใช้ลงแผนทั้งสัปดาห์ได้ในครั้งเดียว มีได้หลายแบบ เช่น สัปดาห์เข้ากะเช้า กะบ่าย</dd>'+
     '<dt>วันหนัก</dt><dd>วันที่งานยุ่ง กดแล้วแผนวันนั้นจะเหลือแค่ขั้นต่ำของแต่ละกิจกรรม</dd>'+
     '<dt>ทำตามแผน %</dt><dd>จากรายการที่ถึงเวลาแล้ว ทำจริงกี่เปอร์เซ็นต์</dd>'+
-    '<dt>สถานะไตรมาส</dt><dd>ประเมินเองตอนสิ้นไตรมาส ที่ สรุปผล > ไตรมาส: เขียว ผ่าน ทำได้ตามเป้า · เหลือง ประคอง มีความคืบหน้าแต่ยังไม่ครบ · แดง ปรับโครง แทบไม่คืบ ต้องทบทวนหรือพักกิจกรรมนี้</dd></dl>';
+    '<dt>สถานะไตรมาส</dt><dd>แอปแนะนำสีจาก % ชั่วโมงเทียบเป้า (80% ขึ้นไป เขียว 50–79% เหลือง ต่ำกว่า 50% แดง) และกดเลือกเองทับได้ตอนสิ้นไตรมาส ที่ สรุปผล > ไตรมาส: เขียว ผ่าน ทำได้ตามเป้า · เหลือง ประคอง มีความคืบหน้าแต่ยังไม่ครบ · แดง ปรับโครง แทบไม่คืบ ต้องทบทวนหรือพักกิจกรรมนี้</dd></dl>';
 }
 function vToday(){
   const t = todayS(), mon = monday(new Date());
@@ -593,35 +594,45 @@ const qLabel = (y, q) => 'Q'+q+' · '+MON[q*3-3]+' – '+MON[q*3-1]+' '+(y+543);
 const qrOf = (y, q, a) => S.qr.find(x => x.id === qid(y, q, a));
 function qrGet(y, q, a){ let o = qrOf(y, q, a); if(!o){ o = {id:qid(y, q, a), y, q, a, ms:'', st:'', n:'', u:0}; S.qr.push(o); } return o; }
 function yrGet(y){ let o = S.yr.find(x => x.id === 'y'+y); if(!o){ o = {id:'y'+y, y, sum:'', next:'', u:0}; S.yr.push(o); } return o; }
+const autoSt = p => p === null ? '' : p >= 80 ? 'g' : p >= 50 ? 'y' : 'r';
+/* ชั่วโมงจริง เป้า % สีแนะนำ และสถานะที่ใช้ (เลือกเองชนะสีแนะนำ) ของกิจกรรม x ในไตรมาส q */
+function qInfo(y, q, x){
+  const o = qrOf(y, q, x.id) || {}, [a, b] = qRange(y, q), m = doneMin(x.id, a, b);
+  const def = (+x.goalH||0) ? (+x.goalH)*60/4 : (+x.week||0)*(Math.round((parse(b) - parse(a))/864e5) + 1)/7;
+  const tg = +o.tg > 0 ? +o.tg*60 : def, p = tg ? Math.round(m/tg*100) : null;
+  const sug = a <= todayS() ? autoSt(p) : '';
+  return {o, m, tg, def, p, sug, st:o.st || sug, manual:!!o.st};
+}
+const pctTxt = p => p === null ? '–' : p+'%';
 function vQuarter(){
-  const y = statYear, q = statQ, [from, to] = qRange(y, q), wks = (Math.round((parse(to) - parse(from))/864e5) + 1)/7;
-  const tot = doneMin('', from, to), tgt = S.acts.reduce((s,x) => s + (+x.week||0)*wks, 0);
-  const rated = S.acts.filter(x => qrOf(y, q, x.id)?.st).length;
+  const y = statYear, q = statQ, inf = S.acts.map(x => [x, qInfo(y, q, x)]);
+  const tot = inf.reduce((s,[,i]) => s + i.m, 0), tgt = inf.reduce((s,[,i]) => s + i.tg, 0), rated = inf.filter(([,i]) => i.manual).length;
   let h = statHead(qLabel(y, q), 'qprev', 'qnext');
-  h += '<div class="kpis" style="margin:12px 0"><div class="kpi card"><b>'+hrs(tot)+'</b><span>ชั่วโมงที่ลงไป</span></div><div class="kpi card"><b>'+(tgt ? Math.round(tot/tgt*100) : 0)+'%</b><span>ของเป้า '+hrs(tgt)+' ชม.</span></div><div class="kpi card"><b>'+rated+'/'+S.acts.length+'</b><span>ประเมินแล้ว</span></div></div>';
-  for(const x of S.acts){
-    const o = qrOf(y, q, x.id) || {}, m = doneMin(x.id, from, to), g = (+x.week||0)*wks, p = g ? Math.round(m/g*100) : 0, k = esc(x.id);
-    h += '<div class="card qcard'+(o.st ? ' st-'+o.st : '')+'"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">'+aname(x)+(o.st ? '<span class="qpill st-'+o.st+'">'+QST[o.st][0]+'</span>' : '')+'</div>'+
-      '<div class="qio"><span class="sub">ชั่วโมงที่ลงไป</span><span><b>'+hrs(m)+'</b>'+(g ? ' / '+hrs(g) : '')+' ชม.'+(g ? ' · '+p+'%' : '')+'</span></div>'+
-      '<div class="prog"><i style="width:'+clamp(p,0,100)+'%;background:'+colorOk(x.color)+'"></i></div>'+
-      '<label for="qm-'+k+'">เป้าหมายหลัก (Milestone)</label><input id="qm-'+k+'" data-qr="'+k+'" data-k="ms" maxlength="140" value="'+esc(o.ms||'')+'" placeholder="1 ประโยค เช่น ส่งงานชิ้นแรกให้เสร็จ">'+
-      '<label style="margin-top:10px">สถานะตอนสิ้นไตรมาส</label><div class="qst" role="group" aria-label="สถานะ">'+['g','y','r'].map(v => '<button class="st-'+v+(o.st === v ? ' on' : '')+'" aria-pressed="'+(o.st === v)+'" data-a="qst" data-id="'+k+'" data-v="'+v+'"><b>'+QST[v][0]+'</b><small>'+QST[v][1]+'</small></button>').join('')+'</div>'+
+  h += '<div class="kpis" style="margin:12px 0"><div class="kpi card"><b>'+hrs(tot)+'</b><span>ชั่วโมงจริง</span></div><div class="kpi card"><b>'+(tgt ? Math.round(tot/tgt*100) : 0)+'%</b><span>ของเป้า '+hrs(tgt)+' ชม.</span></div><div class="kpi card"><b>'+rated+'/'+S.acts.length+'</b><span>ประเมินเองแล้ว</span></div></div>';
+  for(const [x, i] of inf){
+    const o = i.o, k = esc(x.id);
+    h += '<div class="card qcard'+(i.st ? ' st-'+i.st : '')+'"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">'+aname(x)+(i.st ? '<span class="qpill st-'+i.st+(i.manual ? '' : ' auto')+'">'+(i.manual ? '' : 'แนะนำ: ')+QST[i.st][0]+'</span>' : '')+'</div>'+
+      '<div class="qio"><span class="qin"><span class="sub">ชั่วโมงจริง / เป้า</span><span><b>'+hrs(i.m)+'</b> / <input id="qt-'+k+'" class="tgin" type="number" inputmode="decimal" min="0" step="any" data-qr="'+k+'" data-k="tg" value="'+(+o.tg > 0 ? +o.tg : '')+'" placeholder="'+hrs(i.def)+'" aria-label="เป้าหมายชั่วโมง '+esc(x.name)+'"> ชม.</span></span><b class="qpct">'+pctTxt(i.p)+'</b></div>'+
+      '<div class="prog"><i class="'+(i.sug ? 'st-'+i.sug : '')+'" style="width:'+clamp(i.p||0,0,100)+'%;background:'+(i.sug ? 'var(--st)' : colorOk(x.color))+'"></i></div>'+
+      '<label for="qm-'+k+'" style="margin-top:8px">เป้าหมายชิ้นงาน (Milestone)</label><input id="qm-'+k+'" data-qr="'+k+'" data-k="ms" maxlength="140" value="'+esc(o.ms||'')+'" placeholder="1 ประโยค เช่น ส่งงานชิ้นแรกให้เสร็จ">'+
+      '<label style="margin-top:10px">สถานะตอนสิ้นไตรมาส'+(i.sug ? ' <span class="sugtxt">สีแนะนำจาก % คือ '+QST[i.sug][0]+'</span>' : '')+'</label><div class="qst" role="group" aria-label="สถานะ">'+['g','y','r'].map(v => '<button class="st-'+v+(o.st === v ? ' on' : '')+(!o.st && i.sug === v ? ' sug' : '')+'" aria-pressed="'+(o.st === v)+'" data-a="qst" data-id="'+k+'" data-v="'+v+'"><b>'+QST[v][0]+'</b><small>'+QST[v][1]+'</small></button>').join('')+'</div>'+
       '<label for="qn-'+k+'" style="margin-top:10px">หมายเหตุ/บริบท</label><input id="qn-'+k+'" data-qr="'+k+'" data-k="n" maxlength="200" value="'+esc(o.n||'')+'" placeholder="เช่น ไตรมาสนี้ทำโอทีเยอะ เลยได้ชั่วโมงน้อย"></div>';
   }
-  h += '<p class="hint">ชั่วโมงดึงจากบันทึกที่ติ๊กว่าทำแล้วเอง ประเมินสีแค่ตอนสิ้นไตรมาส ไม่ต้องประเมินรายสัปดาห์หรือรายเดือน กดสีเดิมซ้ำเพื่อล้าง</p>';
+  h += '<p class="hint">ชั่วโมงจริงดึงจากบันทึกที่ติ๊กว่าทำแล้ว เป้าที่ไม่ได้กรอกใช้ เป้าทั้งปี ÷ 4 สีแนะนำ: 80% ขึ้นไป ผ่าน · 50–79% ประคอง · ต่ำกว่า 50% ปรับโครง ตอนสิ้นไตรมาสกดเลือกสถานะเองทับได้ กดซ้ำเพื่อกลับไปใช้สีแนะนำ ไม่ต้องประเมินรายสัปดาห์หรือรายเดือน</p>';
   return h;
 }
 function yearGrid(y){
-  const Q = [1,2,3,4], rng = Q.map(q => qRange(y, q)), cnt = {g:0, y:0, r:0}, colT = [0,0,0,0];
-  const rows = S.acts.map(x => { let sum = 0;
-    const cells = Q.map((q,k) => { const m = doneMin(x.id, rng[k][0], rng[k][1]), st = qrOf(y, q, x.id)?.st || ''; sum += m; colT[k] += m; if(cnt[st] !== undefined) cnt[st]++;
-      return '<button class="qc'+(st ? ' st-'+st : '')+'" data-a="goq" data-q="'+q+'" aria-label="'+esc(x.name)+' Q'+q+' '+hrs(m)+' ชั่วโมง '+(st ? QST[st][0] : 'ยังไม่ประเมิน')+'">'+(m ? hrs(m) : '–')+'</button>'; }).join('');
-    return '<div class="yg"><span class="yn">'+feImg(x.icon)+'<span>'+esc(x.name)+'</span></span>'+cells+'<b class="yt">'+hrs(sum)+'</b></div>'; }).join('');
-  const all = colT.reduce((s,v) => s+v, 0), none = S.acts.length*4 - cnt.g - cnt.y - cnt.r;
-  return '<h2>ภาพรวม 4 ไตรมาส</h2><div class="card"><div class="yg yh">'+Q.map(q => '<span>Q'+q+'</span>').join('')+'<span>รวม</span></div>'+rows+
-    '<div class="yg yf"><span class="yn">รวมทุกกิจกรรม (ชม.)</span>'+colT.map(v => '<span>'+hrs(v)+'</span>').join('')+'<b class="yt">'+hrs(all)+'</b></div>'+
-    '<div class="legend" style="margin-top:10px">'+['g','y','r'].map(k => '<span><span class="dot st-'+k+'"></span> '+QST[k][0]+' '+cnt[k]+'</span>').join('')+'<span><span class="dot st-none"></span> ยังไม่ประเมิน '+none+'</span></div>'+
-    '<p class="sub" style="margin:6px 0 0;font-size:13px">ตัวเลขในช่อง = ชั่วโมงที่ลงไป (ชม.) · สีช่อง = สถานะที่ประเมิน · แตะช่องเพื่อเปิดไตรมาสนั้น</p></div>';
+  const Q = [1,2,3,4], a = y+'-01-01', b = y+'-12-31', cnt = {g:0, y:0, r:0}, colT = [0,0,0,0];
+  const rows = S.acts.map((x, ix) => {
+    const cells = Q.map((q,k) => { const i = qInfo(y, q, x); colT[k] += i.m; if(cnt[i.st] !== undefined) cnt[i.st]++;
+      return '<button class="qc'+(i.st ? ' st-'+i.st+(i.manual ? '' : ' auto') : '')+'" data-a="goq" data-q="'+q+'" aria-label="'+esc(x.name)+' Q'+q+' '+hrs(i.m)+' ชั่วโมง '+pctTxt(i.p)+' '+(i.st ? (i.manual ? '' : 'แนะนำ ')+QST[i.st][0] : 'ยังไม่มีสถานะ')+'"><b>'+(i.m ? hrs(i.m) : '–')+'</b><small>'+pctTxt(i.p)+'</small></button>'; }).join('');
+    const m = doneMin(x.id, a, b), g = (+x.goalH||0)*60;
+    return '<div class="yg"><span class="yn"><span class="nm">'+feImg(x.icon)+'<span>'+esc(x.name)+'</span></span><span class="yt"><b>'+hrs(m)+'</b> / <input class="tgin" type="number" inputmode="decimal" min="0" step="any" id="yg-'+ix+'" data-ai="'+ix+'" data-k="goalH" value="'+(+x.goalH||'')+'" placeholder="0" aria-label="เป้าหมายชั่วโมงทั้งปี '+esc(x.name)+'"> ชม. <b class="ypct">'+(g ? Math.round(m/g*100)+'%' : '–')+'</b></span></span>'+cells+'</div>'; }).join('');
+  const all = doneMin('', a, b), gAll = S.acts.reduce((s,x) => s + (+x.goalH||0)*60, 0);
+  return '<h2>ภาพรวม 4 ไตรมาส</h2><div class="card"><div class="yg yh">'+Q.map(q => '<span>Q'+q+'</span>').join('')+'</div>'+rows+
+    '<div class="yg yf"><span class="yn"><span class="nm">รวมทุกกิจกรรม</span><span class="yt"><b>'+hrs(all)+'</b> / '+hrs(gAll)+' ชม. <b class="ypct">'+(gAll ? Math.round(all/gAll*100)+'%' : '–')+'</b></span></span>'+colT.map(v => '<span>'+hrs(v)+'</span>').join('')+'</div>'+
+    '<div class="legend" style="margin-top:10px">'+['g','y','r'].map(k => '<span><span class="dot st-'+k+'"></span> '+QST[k][0]+' '+cnt[k]+'</span>').join('')+'</div>'+
+    '<p class="sub" style="margin:6px 0 0;font-size:13px">แต่ละช่อง = ชั่วโมงจริง และ % เทียบเป้าไตรมาส · สีเข้ม = สถานะที่เลือกเอง · สีจางมีขอบ = สีแนะนำจาก % · แตะช่องเพื่อเปิดไตรมาสนั้น · แก้เป้าชั่วโมงทั้งปีได้ในช่องตัวเลข</p></div>';
 }
 function yearNotes(y){
   const o = S.yr.find(x => x.id === 'y'+y) || {};
@@ -967,7 +978,7 @@ function buildReport(pr){
   });
   const log = inRange(pr.from, pr.to);
   const qs = S.qr.filter(o => (o.ms || o.st || o.n) && act(o.a) && (([a, b]) => a <= pr.to && b >= pr.from)(qRange(o.y, o.q))).sort((p,q) => p.y-q.y || p.q-q.q || S.acts.indexOf(act(p.a)) - S.acts.indexOf(act(q.a)))
-    .map(o => { const [a, b] = qRange(o.y, o.q); return {o, label:'Q'+o.q+'/'+(o.y+543), name:act(o.a).name, hours:Math.round(doneMin(o.a, a, b)/6)/10, st:o.st ? QST[o.st][0] : ''}; });
+    .map(o => { const i = qInfo(o.y, o.q, act(o.a)); return {o, label:'Q'+o.q+'/'+(o.y+543), name:act(o.a).name, hours:Math.round(i.m/6)/10, tg:Math.round(i.tg/6)/10, pct:i.p ?? '', st:i.st ? QST[i.st][0]+(i.manual ? '' : ' (แนะนำ)') : ''}; });
   const yr = pr.y && !pr.q ? S.yr.find(x => x.id === 'y'+pr.y) : null;
   return {pr, rows, log, qs, yr, tot:rows.reduce((s,r) => s + r.hours, 0)};
 }
@@ -979,7 +990,7 @@ function excelFor(R){
     ...R.rows.map(r => [r.x.name, r.hours, r.goal, r.pct, r.done, r.planned, r.skip, r.adh ?? ''])];
   const sheets = [{name:'สรุป', cols:[24,14,16,12,12,14,10,14], rows:sum},
     {name:'บันทึก', cols:[12,8,18,14,14,12,30], rows:[['วันที่','เวลา','กิจกรรม','นาทีที่วางแผน','นาทีที่ทำจริง','สถานะ','โน้ต'].map(B), ...R.log.map(i => [i.date, i.t||'', act(i.a).name, +i.m||0, i.st === 'done' ? +i.am||0 : 0, ST_TH[i.st]||'', i.n||''])]}];
-  if(R.qs.length) sheets.push({name:'รายไตรมาส', cols:[10,18,44,12,12,40], rows:[['ไตรมาส','กิจกรรม','เป้าหมายหลัก','ชั่วโมงจริง','สถานะ','หมายเหตุ'].map(B), ...R.qs.map(r => [r.label, r.name, r.o.ms||'', r.hours, r.st, r.o.n||''])]});
+  if(R.qs.length) sheets.push({name:'รายไตรมาส', cols:[10,18,44,12,12,8,16,40], rows:[['ไตรมาส','กิจกรรม','เป้าหมายชิ้นงาน','ชั่วโมงจริง','เป้าชั่วโมง','%','สถานะ','หมายเหตุ'].map(B), ...R.qs.map(r => [r.label, r.name, r.o.ms||'', r.hours, r.tg, r.pct, r.st, r.o.n||''])]});
   if(R.yr && (R.yr.sum || R.yr.next)) sheets.push({name:'บทสรุปปี', cols:[24,80], rows:[[B('บทสรุปภาพรวมรายปี'), R.yr.sum||''], [B('ทิศทางปีถัดไป'), R.yr.next||'']]});
   return xlsx(sheets);
 }
@@ -988,7 +999,7 @@ function printReport(R){
   let h = '<h1>สรุปความคืบหน้า</h1><p>'+esc(R.pr.label)+' · ส่งออกเมื่อ '+esc(stamp())+' · ชั่วโมงรวม '+esc(Math.round(R.tot*10)/10)+'</p><h2>แต่ละด้าน</h2>'+
     R.rows.map(r => '<div class="rb"><span>'+esc(r.x.name)+'</span><span class="rt"><span style="width:'+clamp(r.pct,0,100)+'%;background:'+colorOk(r.x.color)+'"></span></span><b>'+esc(r.pct)+'%</b></div>').join('')+
     tb(['กิจกรรม','ชั่วโมง','เป้า (ชม.)','ครั้งที่ทำ','วางแผน','% ทำตามแผน'], R.rows.map(r => [r.x.name, r.hours, r.goal, r.done, r.planned, r.adh === null ? '–' : r.adh+'%']), [1,2,3,4,5]);
-  if(R.qs.length) h += '<h2>รายไตรมาส</h2>'+tb(['ไตรมาส','กิจกรรม','เป้าหมายหลัก','ชั่วโมงจริง','สถานะ','หมายเหตุ'], R.qs.map(r => [r.label, r.name, r.o.ms||'', r.hours, r.st, r.o.n||'']), [3]);
+  if(R.qs.length) h += '<h2>รายไตรมาส</h2>'+tb(['ไตรมาส','กิจกรรม','เป้าหมายชิ้นงาน','ชั่วโมงจริง','เป้า','%','สถานะ','หมายเหตุ'], R.qs.map(r => [r.label, r.name, r.o.ms||'', r.hours, r.tg, r.pct === '' ? '–' : r.pct+'%', r.st, r.o.n||'']), [3,4,5]);
   if(R.yr && (R.yr.sum || R.yr.next)) h += '<h2>บทสรุปปี</h2>'+(R.yr.sum ? '<p><b>บทสรุปภาพรวมรายปี:</b> '+esc(R.yr.sum)+'</p>' : '')+(R.yr.next ? '<p><b>ทิศทางปีถัดไป:</b> '+esc(R.yr.next)+'</p>' : '');
   h += '<h2>บันทึก ('+R.log.length+')</h2>'+tb(['วันที่','เวลา','กิจกรรม','วางแผน','ทำจริง','สถานะ','โน้ต'], R.log.map(i => [i.date, i.t||'', act(i.a).name, (+i.m||0)+' นาที', i.st === 'done' ? (+i.am||0)+' นาที' : '', ST_TH[i.st]||'', i.n||'']), []);
   $('report').innerHTML = h;
@@ -1053,7 +1064,7 @@ function aiSummary(){
   const weeks = [0,1,2,3].map(k => addDays(mon, -7*k));
   return {วันนี้:t, ด้าน:S.acts.map(x => ({ชื่อ:x.name, เป้านาทีต่อสัปดาห์:x.week, เป้าชั่วโมงทั้งปี:x.goalH, ชั่วโมงทั้งปีที่ทำแล้ว:Math.round(doneMin(x.id,a,b)/6)/10,
     นาทีที่ทำ_4สัปดาห์ล่าสุด:weeks.map(m => doneMin(x.id, ymd(m), ymd(addDays(m,6)))), เปอร์เซ็นต์ทำตามแผนทั้งปี:adherence(x.id,a,b).pct,
-    รายไตรมาส:[1,2,3,4].map(q => { const o = qrOf(y, q, x.id), [qa, qb] = qRange(y, q); return {ไตรมาส:'Q'+q, เป้าหมายหลัก:o?.ms||'', ชั่วโมงที่ทำ:Math.round(doneMin(x.id, qa, qb)/6)/10, สถานะ:o?.st ? QST[o.st][0] : '', หมายเหตุ:o?.n||''}; })})),
+    รายไตรมาส:[1,2,3,4].map(q => { const i = qInfo(y, q, x); return {ไตรมาส:'Q'+q, เป้าหมายชิ้นงาน:i.o.ms||'', ชั่วโมงที่ทำ:Math.round(i.m/6)/10, เป้าชั่วโมง:Math.round(i.tg/6)/10, เปอร์เซ็นต์:i.p, สถานะ:i.st ? QST[i.st][0]+(i.manual ? '' : ' (แนะนำจาก %)') : '', หมายเหตุ:i.o.n||''}; })})),
     ทำต่อเนื่องกี่วัน:streak(), เหลือที่วางแผนไว้สัปดาห์นี้:inWeek(mon).filter(i => i.st === 'plan').length};
 }
 function aiCard(){
@@ -1104,6 +1115,8 @@ function wxGeo(){
   }, () => toast('ไม่ได้รับอนุญาตให้ใช้ตำแหน่ง ปิดการแสดงอากาศได้ในตั้งค่า > หน้าตา'), {enableHighAccuracy:false, timeout:15000, maximumAge:3*36e5});
 }
 
+/* วาดใหม่หลังแก้ตัวเลข โดยไม่ทิ้งช่องที่กำลังพิมพ์อยู่ */
+function softRender(){ setTimeout(() => { const ae = document.activeElement, id = ae && app.contains(ae) && ae.id; render(); const n = id && $(id); if(n){ try { n.focus({preventScroll:true}); } catch(x){} } }, 0); }
 /* ---------- เหตุการณ์ ---------- */
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if(!b) return; tab = b.dataset.tab; render(); try { scrollTo(0,0); } catch(x){} });
 document.addEventListener('click', async e => {
@@ -1196,9 +1209,9 @@ document.addEventListener('change', e => {
   if(el.dataset.f === 'autobk'){ S.autoBk = el.checked; cfgTouch(); save(); toast(el.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); return; }
   if(el.dataset.f === 'wx'){ P.wxOff = !el.checked; savePrefs(); return; }
   if(el.dataset.f === 'alarm'){ S.alarm = clamp(+el.value||0, 0, 240); cfgTouch(); save(); return; }
-  if(el.dataset.ai !== undefined){ const x = S.acts[+el.dataset.ai], k = el.dataset.k; if(!x) return; x[k] = ['week','goalH','goalN','min'].includes(k) ? Math.max(0,+el.value||0) : k === 'color' ? colorOk(el.value) : el.value; cfgTouch(); save(); return; }
+  if(el.dataset.ai !== undefined){ const x = S.acts[+el.dataset.ai], k = el.dataset.k; if(!x) return; x[k] = ['week','goalH','goalN','min'].includes(k) ? Math.max(0,+el.value||0) : k === 'color' ? colorOk(el.value) : el.value; cfgTouch(); save(); if(tab === 'stats') softRender(); return; }
   if(el.dataset.ri !== undefined){ const r = S.tpl[setTpl]?.rows[+el.dataset.ri], k = el.dataset.k; if(!r) return; r[k] = (k === 's' || k === 'm') ? +el.value||0 : el.value; cfgTouch(); save(); return; }
-  if(el.dataset.qr !== undefined){ const o = qrGet(statYear, statQ, el.dataset.qr), k = el.dataset.k; if(k !== 'ms' && k !== 'n') return; o[k] = el.value.trim(); touch(o); save(); return; }
+  if(el.dataset.qr !== undefined){ const o = qrGet(statYear, statQ, el.dataset.qr), k = el.dataset.k; if(k === 'tg'){ o.tg = Math.max(0, Math.round((+el.value||0)*10)/10); touch(o); save(); softRender(); return; } if(k !== 'ms' && k !== 'n') return; o[k] = el.value.trim(); touch(o); save(); return; }
   if(el.dataset.yr !== undefined){ const o = yrGet(statYear), k = el.dataset.yr; if(k !== 'sum' && k !== 'next') return; o[k] = el.value.trim(); touch(o); save(); return; }
   if(el.dataset.tk === 'name' && S.tpl[setTpl]){ S.tpl[setTpl].name = el.value; cfgTouch(); save(); }
 });
