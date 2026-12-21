@@ -677,19 +677,44 @@ async function deliver(blob, name, preferShare){
   try { download(blob, name); return 'download'; } catch(e){ return 'fail'; }
 }
 function icsItems(){ const t = todayS(); return inWeek(wk).filter(i => i.st === 'plan' && i.date >= t); }
+// เปิดไฟล์ .ics เป็นหน้าเว็บจริงผ่าน service worker (sw.js) Safari บน iPhone จึงเปิดหน้าเพิ่มเข้าปฏิทินให้เลย ไม่ต้องส่งเมล
+function calReady(){
+  const sw = navigator.serviceWorker?.controller;
+  if(!sw || !window.caches || !window.MessageChannel) return Promise.resolve(false);
+  return new Promise(res => {
+    const ch = new MessageChannel(), t = setTimeout(() => res(false), 1500);
+    ch.port1.onmessage = e => { clearTimeout(t); res(e.data === 'cal'); };
+    sw.postMessage('cal?', [ch.port2]);
+  });
+}
+async function openIcs(text, name){
+  if(!await calReady()) return false;
+  const url = new URL('cal/'+name, location.href).href, c = await caches.open('levelup-cal');
+  for(const k of await c.keys()) await c.delete(k);
+  await c.put(url, new Response(text, {headers:{'Content-Type':'text/calendar; charset=utf-8', 'Content-Disposition':'inline; filename="'+name+'"', 'Cache-Control':'no-store'}}));
+  location.href = url+'?t='+Date.now();
+  return true;
+}
 function icsSheet(){
-  const n = icsItems().length;
+  const n = icsItems().length, dis = n ? '' : ' disabled';
   sheet('<h2>ส่งเข้าปฏิทิน iPhone</h2><p>สัปดาห์ '+thDate(ymd(wk))+' – '+thDate(ymd(addDays(wk,6)))+' มี <b>'+n+'</b> รายการที่ยังไม่ถึงเวลา จะเตือนก่อน '+(+S.alarm||0)+' นาที</p>'+
-    '<div class="row" style="margin:12px 0"><button class="pri" data-a="icsshare"'+(n?'':' disabled')+'>แชร์ไฟล์ปฏิทิน</button><button data-a="icsdl"'+(n?'':' disabled')+'>ดาวน์โหลดไฟล์</button><button class="ghost" data-a="close">ปิด</button></div>'+
+    '<div class="row" style="margin:12px 0"><button class="pri grow" data-a="icsopen"'+dis+'>เพิ่มเข้าปฏิทิน</button><button class="ghost" data-a="close">ปิด</button></div>'+
     '<p class="sub" id="icsmsg"></p>'+
-    '<h3>ทำสัปดาห์ละครั้ง</h3><ol class="steps"><li>กด แชร์ไฟล์ปฏิทิน แล้วเลือก Mail</li><li>ส่งอีเมลถึงตัวเอง</li><li>เปิดอีเมลในแอป Mail แล้วแตะไฟล์ที่แนบมา</li><li>กด เพิ่มทั้งหมด (Add All)</li></ol>'+
-    '<p class="sub">หลังจากนั้นปฏิทินจะเตือนเองแม้ไม่ได้เปิดแอป ถ้าเปลี่ยนเวลาแล้วส่งซ้ำ ให้ลบนัดเก่าในปฏิทินก่อนเพื่อไม่ให้ซ้ำ</p>');
+    '<h3>ทำสัปดาห์ละครั้ง</h3><ol class="steps"><li>กด เพิ่มเข้าปฏิทิน</li><li>iPhone จะแสดงรายการทั้งหมด กด เพิ่มทั้งหมด (Add All)</li></ol>'+
+    '<p class="sub">หลังจากนั้นปฏิทินจะเตือนเองแม้ไม่ได้เปิดแอป ถ้าเปลี่ยนเวลาแล้วส่งซ้ำ ให้ลบนัดเก่าในปฏิทินก่อนเพื่อไม่ให้ซ้ำ</p>'+
+    '<details style="margin-top:10px"><summary class="sub">กดแล้วไม่มีอะไรขึ้น? ใช้วิธีสำรอง</summary>'+
+    '<div class="row" style="margin:10px 0"><button data-a="icsshare"'+dis+'>แชร์ไฟล์ปฏิทิน</button><button data-a="icsdl"'+dis+'>ดาวน์โหลดไฟล์</button></div>'+
+    '<p class="sub">แชร์ไฟล์แล้วเลือก Mail ส่งถึงตัวเอง เปิดอีเมลแล้วแตะไฟล์แนบ กด เพิ่มทั้งหมด</p></details>');
 }
 async function doIcs(how){
-  const items = icsItems(), msg = $('icsmsg'), name = 'plan-'+ymd(wk)+'.ics';
-  const blob = new Blob([icsText(items)], {type:'text/calendar'});
+  const items = icsItems(), msg = $('icsmsg'), name = 'plan-'+ymd(wk)+'.ics', text = icsText(items);
+  if(how === 'open'){
+    try { if(await openIcs(text, name)){ if(msg) msg.textContent = 'กด เพิ่มทั้งหมด (Add All) ในหน้าที่ขึ้นมา'; return; } } catch(e){}
+    how = 'share';
+  }
+  const blob = new Blob([text], {type:'text/calendar'});
   let r; if(how === 'share') r = await deliver(blob, name, true); else { try { download(blob, name); r = 'download'; } catch(e){ r = 'fail'; } }
-  if(msg) msg.textContent = r === 'shared' ? 'ส่งไฟล์แล้ว ทำตามขั้นตอนด้านล่างต่อ' : r === 'download' ? 'ถ้าไม่มีอะไรเกิดขึ้น ให้ใช้ แชร์ไฟล์ปฏิทิน แทน' : r === 'cancel' ? 'ยกเลิกแล้ว' : 'หน้านี้ส่งไฟล์ไม่ได้';
+  if(msg) msg.textContent = r === 'shared' ? 'ส่งไฟล์แล้ว เปิดไฟล์แล้วกด เพิ่มทั้งหมด' : r === 'download' ? 'ถ้าไม่มีอะไรเกิดขึ้น ให้ใช้ แชร์ไฟล์ปฏิทิน แทน' : r === 'cancel' ? 'ยกเลิกแล้ว' : 'หน้านี้ส่งไฟล์ไม่ได้';
 }
 
 /* ---------- ไฟล์สำรอง / นำเข้า ---------- */
@@ -926,6 +951,7 @@ document.addEventListener('click', async e => {
     case 'period': statPer = b.dataset.k; P.statPer = statPer; savePrefs(); render(); break;
     case 'pprev': statOff--; render(); break;
     case 'pnext': statOff++; render(); break;
+    case 'icsopen': doIcs('open'); break;
     case 'icsshare': doIcs('share'); break;
     case 'icsdl': doIcs('dl'); break;
     case 'yprev': statYear--; render(); break;
