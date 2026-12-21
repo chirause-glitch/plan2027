@@ -309,14 +309,15 @@ function streak(){
 function itemRow(i, mode){
   const a = act(i.a), cls = i.st === 'done' ? 'done' : i.st === 'skip' ? 'skip' : '';
   let right;
-  if(i.st === 'plan') right = '<button class="ok sm" data-a="done" data-id="'+esc(i.id)+'">ทำแล้ว</button><button class="ghost sm" data-a="skip" data-id="'+esc(i.id)+'">ไม่ได้ทำ</button>';
-  else if(i.st === 'done') right = '<button class="ghost sm" data-a="edit" data-id="'+esc(i.id)+'">'+esc(mins(+i.am||0))+'</button>';
-  else right = '<button class="ghost sm" data-a="replan" data-id="'+esc(i.id)+'">ยกเลิก</button>';
+  if(i.st === 'plan') right = '<button class="link" data-a="skip" data-id="'+esc(i.id)+'">ข้าม</button><button class="chk" data-a="done" data-id="'+esc(i.id)+'" aria-label="ทำแล้ว">'+CHECK+'</button>';
+  else if(i.st === 'done') right = '<span class="badge ok">'+esc(mins(+i.am||0))+'</span><span class="chk on" aria-hidden="true">'+CHECK+'</span>';
+  else right = '<button class="link" data-a="replan" data-id="'+esc(i.id)+'">ยกเลิกข้าม</button>';
   const when = (mode === 'withdate' ? DS[wd(i.date)]+' '+thDate(i.date)+' · ' : '') + esc(i.t||'');
   return '<div class="it '+cls+'"><span class="ic" style="background:'+colorOk(a.color)+'33">'+feImg(a.icon)+'</span>'+
-    '<div data-a="edit" data-id="'+esc(i.id)+'" style="cursor:pointer"><div class="t">'+when+' · '+(+i.m||0)+' นาที'+(i.ex?' · นอกแผน':'')+'</div><div class="n">'+esc(a.name)+'</div>'+(i.n?'<div class="note">'+esc(i.n)+'</div>':'')+'</div>'+
+    '<div data-a="edit" data-id="'+esc(i.id)+'" style="cursor:pointer"><div class="n">'+esc(a.name)+'</div><div class="t">'+when+' · '+(+i.m||0)+' นาที'+(i.ex?' · นอกแผน':'')+(i.st === 'skip' ? ' · ข้ามไป' : '')+'</div>'+(i.n?'<div class="note">'+esc(i.n)+'</div>':'')+'</div>'+
     '<div class="acts">'+right+'</div></div>';
 }
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const aname = a => '<span class="aname">'+feImg(a.icon)+esc(a.name)+'</span>';
 
 /* ---------- หน้าต่าง ๆ ---------- */
@@ -335,9 +336,26 @@ function weekBars(mon){
   }).join('');
 }
 function vWelcome(){
-  return '<div class="welcome">'+feImg(S.pet)+'<h1 style="margin-top:10px">Level Up</h1><p class="sub">วางตารางรายสัปดาห์ บันทึกว่าทำจริงไหม และดูความคืบหน้าทั้งปี</p></div>'+banners()+
+  return '<div class="welcome">'+feImg(S.pet)+'<h1 style="margin-top:10px">Level Up</h1><p class="sub">แอปช่วยทำสิ่งที่อยากทำให้สม่ำเสมอ</p></div>'+banners()+
+    '<div class="card"><ol class="steps3"><li><b>วางแผน</b><span>ลงตารางทั้งสัปดาห์จากแม่แบบในครั้งเดียว</span></li><li><b>ติ๊กว่าทำแล้ว</b><span>ทุกวันกด ✓ เมื่อทำเสร็จ</span></li><li><b>ดูผล</b><span>เทียบเป้ารายสัปดาห์ รายเดือน และทั้งปี</span></li></ol></div>'+
     '<div class="card"><button class="pri wide" data-a="google">เข้าสู่ระบบด้วย Google</button><p class="sub" style="margin-top:8px">ข้อมูลเก็บเป็นไฟล์ใน Google Drive ของคุณเอง แอปเห็นเฉพาะไฟล์ที่แอปสร้าง ใช้ได้ทั้งมือถือและคอม และสำรองให้ทุกวัน</p></div>'+
     '<div class="card"><button class="ghost wide" data-a="local">ลองใช้โดยไม่ล็อกอิน</button><p class="sub" style="margin-top:8px">ข้อมูลอยู่ในเครื่องนี้เท่านั้น ล็อกอินทีหลังได้ ข้อมูลจะย้ายขึ้น Drive ให้</p></div>';
+}
+function guideCard(){
+  return '<div class="card guide"><h3 style="margin-top:0">เริ่มใช้ใน 3 ขั้น</h3><ol class="steps3">'+
+    '<li><b>วางแผน</b><span>ไปที่แท็บ สัปดาห์ แล้วกด ลงตารางจากแม่แบบ แอปจะลงตารางทั้งสัปดาห์ให้</span></li>'+
+    '<li><b>ติ๊กว่าทำแล้ว</b><span>ทุกวันเปิดหน้านี้ กดปุ่มวงกลม ✓ เมื่อทำเสร็จ หรือ ข้าม ถ้าไม่ได้ทำ</span></li>'+
+    '<li><b>ดูผล</b><span>แท็บ สรุปผล บอกว่าทำได้กี่ชั่วโมง เทียบเป้ารายสัปดาห์ รายเดือน และทั้งปี</span></li></ol>'+
+    '<button class="pri wide" data-a="tplsheet">วางแผนสัปดาห์นี้เลย</button></div>';
+}
+function helpSheet(){
+  sheet('<h2>ใช้งานยังไง</h2>'+guideCard().replace('<button class="pri wide" data-a="tplsheet">วางแผนสัปดาห์นี้เลย</button>','')+
+    '<h3>คำที่ใช้ในแอป</h3><dl class="gloss">'+
+    '<dt>กิจกรรม</dt><dd>สิ่งที่อยากทำให้สม่ำเสมอ เช่น อ่านหนังสือ ออกกำลังกาย ตั้งเป้านาทีต่อสัปดาห์และชั่วโมงทั้งปีได้ในหน้า ตั้งค่า</dd>'+
+    '<dt>แม่แบบ</dt><dd>ตารางสัปดาห์สำเร็จรูป ใช้ลงแผนทั้งสัปดาห์ได้ในครั้งเดียว มีได้หลายแบบ เช่น สัปดาห์เข้ากะเช้า กะบ่าย</dd>'+
+    '<dt>วันหนัก</dt><dd>วันที่งานยุ่ง กดแล้วแผนวันนั้นจะเหลือแค่ขั้นต่ำของแต่ละกิจกรรม</dd>'+
+    '<dt>ทำตามแผน %</dt><dd>จากรายการที่ถึงเวลาแล้ว ทำจริงกี่เปอร์เซ็นต์</dd></dl>'+
+    '<button class="ghost wide" data-a="close" style="margin-top:12px">ปิด</button>');
 }
 function vToday(){
   const t = todayS(), mon = monday(new Date());
@@ -351,13 +369,21 @@ function vToday(){
   if(!items.length) say = wkItems.length ? 'วันนี้ไม่มีแผน พักให้เต็มที่' : 'มาวางแผนสัปดาห์นี้กัน';
   else if(!left.length && doneT.length){ say = 'ครบทุกอย่างแล้ววันนี้ เก่งมาก'; mood = 'trophy'; }
   else if(!left.length) say = 'วันนี้ผ่านไปแล้ว พรุ่งนี้เริ่มใหม่';
-  else say = 'เหลืออีก '+left.length+' อย่าง'+(doneT.length ? ' ทำไปแล้ว '+doneT.length+' อย่าง' : '')+' สู้ ๆ นะ';
+  else say = 'เหลืออีก '+left.length+' อย่าง สู้ ๆ นะ';
+  const tot = items.filter(i => i.st !== 'skip').length, pct = tot ? Math.round(doneT.length/tot*100) : 0;
   let h = '<div class="top"><div><p class="sub">วัน'+DAYS[(d.getDay()+6)%7]+'ที่ '+d.getDate()+' '+MON[d.getMonth()]+' '+(d.getFullYear()+543)+'</p><h1>วันนี้</h1></div>'+
-    '<button class="pri" data-a="new" data-date="'+t+'">+ บันทึกเพิ่ม</button></div>'+banners();
-  h += '<div class="hero">'+feImg(S.pet)+'<div class="grow"><div class="say">'+esc(say)+'</div>'+(st > 1 ? '<div class="row sub" style="gap:4px;margin-top:4px">'+feImg('fire',' style="width:20px;height:20px"')+'ทำต่อเนื่อง '+st+' วัน</div>' : '')+(next ? '<div class="sub" style="margin-top:4px">ถัดไป '+esc(next.t)+' · '+esc(act(next.a).name)+' '+next.m+' นาที</div>' : '')+'</div>'+(mood ? feImg(mood,' style="width:48px;height:48px"') : '')+'</div>';
-  h += '<div class="card">'+(items.length ? items.map(i => itemRow(i)).join('') : '<p class="empty">วันนี้ยังไม่มีรายการ</p>'+(wkItems.length ? '' : '<button class="pri" data-a="tplsheet">วางแผนสัปดาห์นี้จากแม่แบบ</button>'))+'</div>';
-  if(late.length) h += '<h2>ยังไม่ได้บันทึก</h2><div class="card">'+late.map(i => itemRow(i,'withdate')).join('')+'</div>';
-  h += '<h2>สัปดาห์นี้</h2><div class="card">'+(weekBars(mon) || '<p class="empty">ยังไม่ได้ตั้งเป้าต่อสัปดาห์</p>')+'</div>';
+    '<div class="row"><button class="ghost round" data-a="help" aria-label="วิธีใช้">?</button><button class="pri" data-a="new" data-date="'+t+'">+ บันทึก</button></div></div>'+banners();
+  h += '<div class="hero">'+feImg(S.pet)+'<div class="grow"><div class="say">'+esc(say)+'</div>'+
+    (tot ? '<div class="prog lg" style="margin-top:8px"><i style="width:'+pct+'%;background:var(--ok)"></i></div><div class="sub">ทำแล้ว '+doneT.length+' จาก '+tot+' อย่าง</div>' : '')+
+    (st > 1 ? '<div class="row sub" style="gap:4px;margin-top:2px">'+feImg('fire',' style="width:18px;height:18px"')+'ทำต่อเนื่อง '+st+' วัน</div>' : '')+'</div>'+(mood ? feImg(mood,' style="width:48px;height:48px"') : '')+'</div>';
+  if(!wkItems.length) h += guideCard();
+  if(items.length){
+    h += '<div class="sec"><h2>รายการวันนี้</h2>'+(next ? '<span class="sub">ถัดไป '+esc(next.t)+' '+esc(act(next.a).name)+'</span>' : '')+'</div>';
+    h += '<div class="card">'+items.map(i => itemRow(i)).join('')+'</div>';
+    if(left.length) h += '<p class="hint">กดวงกลม ✓ เมื่อทำเสร็จ · แตะชื่อรายการเพื่อแก้เวลา นาที หรือโน้ต</p>';
+  } else if(wkItems.length) h += '<div class="card"><p class="empty">วันนี้ไม่มีรายการในแผน ถ้าทำอะไรไปแล้ว กด + บันทึก ได้เลย</p></div>';
+  if(late.length) h += '<div class="sec"><h2>ค้างบันทึก</h2><span class="sub">ช่วง 7 วันที่ผ่านมา</span></div><div class="card">'+late.map(i => itemRow(i,'withdate')).join('')+'</div>';
+  h += '<div class="sec"><h2>เป้าสัปดาห์นี้</h2><button class="link" data-a="gostats">ดูสรุปผล ›</button></div><div class="card">'+(weekBars(mon) || '<p class="empty">ยังไม่ได้ตั้งเป้านาทีต่อสัปดาห์ ตั้งได้ในหน้า ตั้งค่า</p>')+'</div>';
   if(P.mode !== 'google' && S.items.length > 10){
     const lb = P.lastExport ? Math.floor((Date.now()-P.lastExport)/864e5) : null;
     if(lb === null || lb > 14) h += '<p class="warn">ข้อมูลอยู่ในเครื่องนี้เท่านั้น และยังไม่ได้สำรองมา'+(lb === null ? 'เลย' : ' '+lb+' วัน')+' ล็อกอิน Google ในหน้า ตั้งค่า เพื่อให้สำรองอัตโนมัติ</p>';
@@ -367,31 +393,91 @@ function vToday(){
 function vWeek(){
   const items = inWeek(wk), t = todayS();
   const lbl = thDate(ymd(wk))+' – '+thDate(ymd(addDays(wk,6)))+' '+(addDays(wk,6).getFullYear()+543);
-  let h = '<div class="top"><div><p class="sub">'+lbl+'</p><h1>สัปดาห์</h1></div><div class="row"><button class="sm" data-a="wprev" aria-label="สัปดาห์ก่อน">‹</button><button class="sm" data-a="wnow">สัปดาห์นี้</button><button class="sm" data-a="wnext" aria-label="สัปดาห์ถัดไป">›</button></div></div>'+banners();
-  h += '<div class="row" style="margin:12px 0"><button class="pri" data-a="tplsheet">ใส่ตามแม่แบบ</button><button data-a="copyprev">คัดลอกสัปดาห์ก่อน</button><button data-a="icssheet">ส่งเข้าปฏิทิน iPhone</button></div>';
+  const isNow = ymd(wk) === ymd(monday(new Date()));
+  let h = '<div class="top"><div><p class="sub">'+lbl+'</p><h1>สัปดาห์'+(isNow ? 'นี้' : '')+'</h1></div><div class="row seg"><button class="sm" data-a="wprev" aria-label="สัปดาห์ก่อน">‹</button>'+(isNow ? '' : '<button class="sm" data-a="wnow">กลับมาสัปดาห์นี้</button>')+'<button class="sm" data-a="wnext" aria-label="สัปดาห์ถัดไป">›</button></div></div>'+banners();
   const plannedMin = items.filter(i => i.st !== 'skip').reduce((s,i) => s + (+i.m||0), 0), dm = doneMin('', ymd(wk), ymd(addDays(wk,6)));
-  h += '<p class="sub">วางแผนไว้ '+hrs(plannedMin)+' ชม. · ทำแล้ว '+hrs(dm)+' ชม.</p>';
+  const pc = plannedMin ? clamp(Math.round(dm/plannedMin*100),0,100) : 0;
+  h += '<div class="card"><div class="row" style="justify-content:space-between"><span><b class="big">'+hrs(dm)+'</b> <span class="sub">จาก '+hrs(plannedMin)+' ชม. ที่วางแผน</span></span><b>'+pc+'%</b></div><div class="prog lg"><i style="width:'+pc+'%;background:var(--ok)"></i></div>';
+  h += '<div class="strip">'+[0,1,2,3,4,5,6].map(k => {
+    const ds = ymd(addDays(wk,k)), di = items.filter(i => i.date === ds), dn = di.filter(i => i.st === 'done').length;
+    return '<a href="#d'+ds+'" class="sd'+(ds === t ? ' now' : '')+'"><span>'+DS[k]+'</span><b>'+parse(ds).getDate()+'</b><i>'+(di.length ? dn+'/'+di.length : '–')+'</i></a>';
+  }).join('')+'</div></div>';
+  h += '<div class="row" style="margin:12px 0"><button class="pri grow" data-a="tplsheet">'+(items.length ? 'ลงตารางใหม่จากแม่แบบ' : 'ลงตารางจากแม่แบบ')+'</button><button data-a="weektools">เครื่องมืออื่น</button></div>';
+  if(!items.length) h += '<p class="hint">สัปดาห์นี้ยังว่าง กด ลงตารางจากแม่แบบ เพื่อใส่แผนทั้งสัปดาห์ในครั้งเดียว หรือกด + ที่วันไหนก็ได้เพื่อเพิ่มทีละรายการ</p>';
   for(let k = 0; k < 7; k++){
     const ds = ymd(addDays(wk,k)), di = items.filter(i => i.date === ds);
-    h += '<div class="day"><h3><span>'+DAYS[k]+' '+thDate(ds)+(ds === t ? '<span class="today-tag">วันนี้</span>' : '')+'</span><span class="row"><button class="ghost sm" data-a="minday" data-date="'+ds+'">วันหนัก</button><button class="sm" data-a="new" data-date="'+ds+'" aria-label="เพิ่มรายการวัน'+DAYS[k]+'">+</button></span></h3>'+
-      '<div class="card" style="margin:4px 0">'+(di.length ? di.map(i => itemRow(i)).join('') : '<p class="empty">ว่าง</p>')+'</div></div>';
+    h += '<div class="day" id="d'+ds+'"><h3><span>'+DAYS[k]+' '+thDate(ds)+(ds === t ? '<span class="today-tag">วันนี้</span>' : '')+'</span><button class="ghost sm" data-a="new" data-date="'+ds+'" aria-label="เพิ่มรายการวัน'+DAYS[k]+'">+ เพิ่ม</button></h3>'+
+      (di.length ? '<div class="card" style="margin:4px 0">'+di.map(i => itemRow(i)).join('')+'</div>' : '<div class="emptyday">ว่าง</div>')+'</div>';
   }
-  const mins0 = S.acts.filter(a => a.min > 0).map(a => a.name+' '+a.min+' นาที').join(' และ ');
-  h += '<p class="sub" style="margin-top:14px">ปุ่ม วันหนัก ใช้กับวันที่ทำงานยาว จะเหลือแค่ขั้นต่ำ'+(mins0 ? ' คือ '+esc(mins0) : ' (ตั้งขั้นต่ำของแต่ละด้านได้ในหน้า ตั้งค่า)')+'</p>';
   return h;
 }
+function weekTools(){
+  const opts = [0,1,2,3,4,5,6].map(k => { const ds = ymd(addDays(wk,k)); return '<option value="'+ds+'">'+DAYS[k]+' '+thDate(ds)+'</option>'; }).join('');
+  const mins0 = S.acts.filter(a => a.min > 0).map(a => a.name+' '+a.min+' นาที').join(', ');
+  sheet('<h2>เครื่องมือของสัปดาห์</h2>'+
+    '<div class="tool"><div><b>คัดลอกสัปดาห์ก่อน</b><p class="sub">ใช้แผนเดิมของสัปดาห์ที่แล้ว (แทนรายการที่ยังไม่ได้ทำ)</p></div><button data-a="copyprev">คัดลอก</button></div>'+
+    '<div class="tool"><div><b>ส่งเข้าปฏิทินมือถือ</b><p class="sub">ให้ปฏิทินเตือนก่อนถึงเวลาแต่ละรายการ</p></div><button data-a="icssheet">ส่ง</button></div>'+
+    '<div class="tool col"><div><b>วันหนัก</b><p class="sub">วันที่งานยุ่ง แผนวันนั้นจะเหลือแค่ขั้นต่ำ'+(mins0 ? ' ('+esc(mins0)+')' : ' (ตั้งขั้นต่ำของแต่ละกิจกรรมได้ในหน้า ตั้งค่า)')+'</p></div><div class="row"><select id="mdsel" class="grow" style="width:auto">'+opts+'</select><button data-a="minday">ใช้</button></div></div>'+
+    '<button class="ghost wide" data-a="close" style="margin-top:12px">ปิด</button>', el => { const s0 = el.querySelector('#mdsel'); const tt = todayS(); if([...s0.options].some(o => o.value === tt)) s0.value = tt; });
+}
+let statPer = null, statOff = 0;
+function statHead(lbl, prev, next){
+  return '<div class="top"><div><p class="sub">ทำได้ตามเป้าแค่ไหน</p><h1>สรุปผล</h1></div><button class="sm" data-a="export">Excel / PDF</button></div>'+banners()+
+    '<div class="segc" role="tablist">'+[['week','สัปดาห์'],['month','เดือน'],['year','ทั้งปี']].map(([k,n]) => '<button role="tab" aria-selected="'+(statPer === k)+'" class="'+(statPer === k ? 'on' : '')+'" data-a="period" data-k="'+k+'">'+n+'</button>').join('')+'</div>'+
+    '<div class="row pnav"><button class="sm" data-a="'+prev+'" aria-label="ก่อนหน้า">‹</button><b class="grow" style="text-align:center">'+lbl+'</b><button class="sm" data-a="'+next+'" aria-label="ถัดไป">›</button></div>';
+}
 function vStats(){
+  if(!statPer) statPer = ['week','month','year'].includes(P.statPer) ? P.statPer : 'week';
+  if(statPer === 'year') return vYear();
+  const now = new Date();
+  let from, to, lbl, scale;
+  if(statPer === 'week'){
+    const m = addDays(monday(now), 7*statOff); from = ymd(m); to = ymd(addDays(m,6));
+    lbl = (statOff === 0 ? 'สัปดาห์นี้ · ' : statOff === -1 ? 'สัปดาห์ที่แล้ว · ' : '')+thDate(from)+' – '+thDate(to);
+    scale = 1;
+  } else {
+    const f = new Date(now.getFullYear(), now.getMonth()+statOff, 1), l = new Date(f.getFullYear(), f.getMonth()+1, 0);
+    from = ymd(f); to = ymd(l); lbl = 'เดือน'+['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'][f.getMonth()]+' '+(f.getFullYear()+543);
+    scale = l.getDate()/7;
+  }
+  const tot = doneMin('', from, to), adh = adherence('', from, to);
+  const tgtTot = S.acts.reduce((s,x) => s + (+x.week||0)*scale, 0);
+  let h = statHead(lbl, 'pprev', 'pnext');
+  h += '<div class="kpis" style="margin:12px 0"><div class="kpi card"><b>'+hrs(tot)+'</b><span>ชั่วโมงที่ทำได้</span></div><div class="kpi card"><b>'+(tgtTot ? Math.round(tot/tgtTot*100) : 0)+'%</b><span>ของเป้า '+hrs(tgtTot)+' ชม.</span></div><div class="kpi card"><b>'+(adh.pct === null ? '–' : adh.pct+'%')+'</b><span>ทำตามแผน ('+adh.d+'/'+adh.p+')</span></div></div>';
+  h += '<h2>แต่ละกิจกรรม</h2><div class="card">';
+  h += S.acts.map(x => {
+    const m = doneMin(x.id, from, to), g = (+x.week||0)*scale, p = g ? Math.round(m/g*100) : 0, n = doneN(x.id, from, to), ad = adherence(x.id, from, to);
+    return '<div class="arow"><div class="row" style="justify-content:space-between">'+aname(x)+'<b>'+(g ? p+'%' : '')+'</b></div>'+
+      '<div class="prog lg"><i style="width:'+clamp(p,0,100)+'%;background:'+colorOk(x.color)+'"></i></div>'+
+      '<p class="sub">'+hrs(m)+(g ? ' จาก '+hrs(g) : '')+' ชม. · '+n+' ครั้ง · ทำตามแผน '+(ad.pct === null ? '–' : ad.pct+'%')+'</p></div>';
+  }).join('');
+  h += '</div>';
+  if(statPer === 'week'){
+    const mx = Math.max(1, ...[0,1,2,3,4,5,6].map(k => doneMin('', ymd(addDays(parse(from),k)), ymd(addDays(parse(from),k)))));
+    h += '<h2>รายวัน</h2><div class="card"><div class="dbars">'+[0,1,2,3,4,5,6].map(k => { const ds = ymd(addDays(parse(from),k)), v = doneMin('', ds, ds);
+      return '<div><span class="v">'+(v ? hrs(v) : '')+'</span><i style="height:'+Math.round(v/mx*100)+'%"></i><span>'+DS[k]+'</span></div>'; }).join('')+'</div><p class="sub" style="text-align:center">ชั่วโมงที่ทำในแต่ละวัน</p></div>';
+  } else {
+    const wks = []; let m = monday(parse(from)); while(ymd(m) <= to){ wks.push(m); m = addDays(m,7); }
+    const vals = wks.map(w => doneMin('', ymd(w) < from ? from : ymd(w), ymd(addDays(w,6)) > to ? to : ymd(addDays(w,6))));
+    const wt = S.acts.reduce((s,x) => s + (+x.week||0), 0);
+    h += '<h2>รายสัปดาห์</h2><div class="card">'+wks.map((w,k) => { const v = vals[k], p = wt ? clamp(v/wt*100,0,100) : 0;
+      return '<div class="row" style="justify-content:space-between;font-size:14px"><span>'+thDate(ymd(w))+'</span><span class="sub">'+hrs(v)+(wt ? ' / '+hrs(wt) : '')+' ชม.</span></div><div class="prog"><i style="width:'+p+'%;background:var(--sky)"></i></div>'; }).join('')+'</div>';
+  }
+  h += '<p class="hint">เป้ามาจาก นาทีต่อสัปดาห์ ของแต่ละกิจกรรม'+(statPer === 'month' ? ' คูณจำนวนสัปดาห์ในเดือน' : '')+' แก้ได้ในหน้า ตั้งค่า</p>';
+  h += aiCard();
+  return h;
+}
+function vYear(){
   const y = statYear, a = y+'-01-01', b = y+'-12-31', frac = yearFrac(y);
   const totMin = doneMin('', a, b), adh = adherence('', a, b);
   const goalTot = S.acts.reduce((s,x) => s + (+x.goalH||0), 0);
-  let h = '<div class="top"><div><p class="sub">ปี '+y+' (พ.ศ. '+(y+543)+')</p><h1>ความคืบหน้า</h1></div><div class="row"><button class="sm" data-a="yprev" aria-label="ปีก่อน">‹</button><button class="sm" data-a="ynext" aria-label="ปีถัดไป">›</button><button class="sm" data-a="export">Excel / PDF</button></div></div>'+banners();
-  h += '<div class="kpis" style="margin:14px 0"><div class="kpi card"><b>'+hrs(totMin)+'</b><span>ชั่วโมงรวมทั้งปี</span></div><div class="kpi card"><b>'+(goalTot ? Math.round(totMin/60/goalTot*100) : 0)+'%</b><span>ของเป้าชั่วโมงทั้งปี</span></div><div class="kpi card"><b>'+(adh.pct === null ? '–' : adh.pct+'%')+'</b><span>ทำตามแผน ('+adh.d+'/'+adh.p+')</span></div></div>';
-  h += aiCard();
+  let h = statHead('ปี พ.ศ. '+(y+543), 'yprev', 'ynext');
+  h += '<div class="kpis" style="margin:14px 0"><div class="kpi card"><b>'+hrs(totMin)+'</b><span>ชั่วโมงที่ทำได้</span></div><div class="kpi card"><b>'+(goalTot ? Math.round(totMin/60/goalTot*100) : 0)+'%</b><span>ของเป้าทั้งปี</span></div><div class="kpi card"><b>'+(adh.pct === null ? '–' : adh.pct+'%')+'</b><span>ทำตามแผน ('+adh.d+'/'+adh.p+')</span></div></div>';
   h += '<h2>ชั่วโมงต่อสัปดาห์</h2><div class="card"><div class="row" style="margin-bottom:8px">'+
-    ['all',...S.acts.map(x => x.id)].map(id => '<button class="chip'+(chartAct === id ? ' on' : '')+'" data-a="chart" data-id="'+esc(id)+'">'+(id === 'all' ? 'ทุกด้าน' : feImg(act(id).icon)+esc(act(id).name))+'</button>').join('')+
+    ['all',...S.acts.map(x => x.id)].map(id => '<button class="chip'+(chartAct === id ? ' on' : '')+'" data-a="chart" data-id="'+esc(id)+'">'+(id === 'all' ? 'ทุกกิจกรรม' : feImg(act(id).icon)+esc(act(id).name))+'</button>').join('')+
     '</div><svg class="chart" id="cw" height="180" role="img" aria-label="กราฟชั่วโมงต่อสัปดาห์"></svg></div>';
   h += '<h2>สะสมเทียบเส้นเป้า</h2><div class="card"><svg class="chart" id="cc" height="200" role="img" aria-label="กราฟชั่วโมงสะสมเทียบเป้า"></svg><div class="legend"><span><span class="dot" style="background:var(--sky)"></span> ทำได้จริง</span><span>- - - ควรได้ตามเป้า</span></div></div>';
-  h += '<h2>แต่ละด้าน</h2>';
+  h += '<h2>แต่ละกิจกรรม</h2>';
   for(const x of S.acts){
     const m = doneMin(x.id, a, b), g = (+x.goalH||0)*60, p = g ? Math.round(m/g*100) : 0, ad = adherence(x.id, a, b);
     const n = doneN(x.id, a, b), ms = S.ms.filter(o => o.a === x.id && (+o.y||y) === y).sort((p1,p2) => p1.q-p2.q), msd = ms.filter(o => o.d).length;
@@ -403,43 +489,47 @@ function vStats(){
       '<h3 class="row" style="justify-content:space-between"><span>เป้ารายไตรมาส'+(ms.length ? ' '+msd+'/'+ms.length+' ('+Math.round(msd/ms.length*100)+'%)' : '')+'</span><button class="ghost sm" data-a="msedit" data-id="'+esc(x.id)+'">แก้เป้า</button></h3>'+
       (ms.length ? ms.map(o => '<label class="ms'+(o.d?' d':'')+'"><input type="checkbox" data-a="ms" data-id="'+esc(o.id)+'"'+(o.d?' checked':'')+'><span><b>Q'+o.q+'</b> '+esc(o.t)+'</span></label>').join('') : '<p class="empty">ยังไม่มีเป้ารายไตรมาส</p>')+'</div>';
   }
+  h += aiCard();
   return h;
 }
+const openSec = new Set(['acts']);
+const sec = (k, t, d) => '<details class="set" data-sec="'+k+'"'+(openSec.has(k) ? ' open' : '')+'><summary><span><b>'+t+'</b><small>'+d+'</small></span></summary>';
 function vSet(){
   const keys = Object.keys(S.tpl); if(!keys.includes(setTpl)) setTpl = keys[0];
   const tp = S.tpl[setTpl], th = (() => { try { return localStorage.getItem('theme') || ''; } catch(e){ return ''; } })();
   const g = gemCfg();
-  let h = '<div class="top"><h1>ตั้งค่า</h1></div>'+banners();
-  h += '<h2>บัญชีและการซิงค์</h2><div class="card">'+(P.mode === 'google'
-    ? '<div class="srow"><span class="grow">Google: '+esc(P.email || 'กำลังเชื่อมต่อ')+'<br><span class="sync" id="syncline"></span></span></div><div class="row"><button data-a="syncnow">ซิงค์ตอนนี้</button><button class="ghost" data-a="signout">ออกจากระบบ</button></div>'
-    : '<p class="sub">ตอนนี้ข้อมูลอยู่ในเครื่องนี้เท่านั้น ล็อกอินเพื่อเก็บใน Google Drive ของคุณ ใช้ได้หลายเครื่อง และสำรองให้ทุกวัน</p><button class="pri" data-a="google">เข้าสู่ระบบด้วย Google</button>')+'</div>';
-  h += '<h2>หน้าตา</h2><div class="card"><div class="srow"><span class="grow">ธีม</span><select id="themeSel">'+[['','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([v,n]) => '<option value="'+v+'"'+(v === th ? ' selected' : '')+'>'+n+'</option>').join('')+'</select></div>'+
-    '<p class="sub" style="margin-top:8px">สัตว์ประจำแอป</p><div class="pets">'+PETS.map(p => '<label aria-label="'+p+'"><input type="radio" name="pet" value="'+p+'"'+(p === S.pet ? ' checked' : '')+'>'+feImg(p)+'</label>').join('')+'</div></div>';
-  h += '<h2>สำรองข้อมูลและไฟล์</h2><div class="card">'+
-    (P.mode === 'google' ? '<p class="sub">สำรองลง Google Drive อัตโนมัติวันละครั้ง เก็บไว้ 30 ชุดล่าสุด'+(P.lastBackup ? ' (ล่าสุด '+thDate(ymd(new Date(P.lastBackup)))+')' : '')+'</p><div class="row"><button class="pri" data-a="backupnow">สำรองตอนนี้</button><button data-a="restoresheet">กู้คืนจากข้อมูลสำรอง</button></div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0">' : '')+
-    '<div class="row"><button data-a="export">ส่งออก Excel / PDF</button><button data-a="bshare">ส่งออกไฟล์สำรอง</button><button data-a="bimport">นำเข้าไฟล์</button></div><p class="sub" style="margin-top:6px">นำเข้าไฟล์ ใช้ใส่แผนของคุณเองครั้งแรก หรือย้ายข้อมูลจากไฟล์สำรอง</p></div>';
-  h += '<h2>การแจ้งเตือน</h2><div class="card"><label for="alarm">เตือนก่อนเริ่มกี่นาที (ใช้กับไฟล์ปฏิทิน)</label><input id="alarm" type="number" min="0" max="240" inputmode="numeric" value="'+(+S.alarm||0)+'" data-f="alarm"></div>';
-  h += '<h2>ผู้ช่วย AI (Gemini)</h2><div class="card"><p class="sub">ไม่บังคับ ใช้ API key ฟรีของคุณเอง key เก็บในเครื่องนี้เท่านั้น ตอนถาม แอปจะส่งตัวเลขสรุป (ชื่อด้าน ชั่วโมง เปอร์เซ็นต์ เป้ารายไตรมาส) ไปให้ Google Gemini</p>'+
-    '<p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">สร้าง API key ที่ Google AI Studio</a></p>'+
-    '<label for="gkey">API key</label><input id="gkey" type="password" autocomplete="off" value="'+esc(g?.key||'')+'">'+
-    '<label for="gmodel" style="margin-top:8px">รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</label><input id="gmodel" autocomplete="off" value="'+esc(g?.model||'gemini-flash-latest')+'">'+
-    '<div class="row" style="margin-top:10px"><button class="pri" data-a="gsave">บันทึก</button><button data-a="gtest">ทดสอบ</button>'+(g?.key ? '<button class="ghost" data-a="gclear">เลิกใช้</button>' : '')+'</div><p class="sub" id="gmsg"></p></div>';
-  h += '<h2>ด้านและเป้าทั้งปี</h2><div class="card">'+S.acts.map((x,i) =>
-    '<div class="fgrid" style="padding:10px 0;border-top:'+(i?'1px solid var(--line)':'0')+'"><div class="full row"><button class="ghost" data-a="iconpick" data-i="'+i+'" aria-label="เลือกไอคอน" style="padding:4px 8px">'+feImg(x.icon,' style="width:30px;height:30px"')+'</button><input type="color" value="'+colorOk(x.color)+'" data-ai="'+i+'" data-k="color" aria-label="สี"><input class="grow" style="width:auto" value="'+esc(x.name)+'" data-ai="'+i+'" data-k="name" aria-label="ชื่อด้าน"><button class="ghost sm" data-a="delact" data-i="'+i+'">ลบ</button></div>'+
+  let h = '<div class="top"><div><p class="sub">แตะหัวข้อเพื่อเปิด</p><h1>ตั้งค่า</h1></div><button class="ghost round" data-a="help" aria-label="วิธีใช้">?</button></div>'+banners();
+  h += sec('acts','กิจกรรมและเป้าหมาย','สิ่งที่อยากทำ เป้าต่อสัปดาห์และทั้งปี')+'<div class="card"><p class="sub">แตะรูปเพื่อเปลี่ยนไอคอน แตะสีเพื่อเปลี่ยนสี เป้านาทีต่อสัปดาห์ใช้คิดเป้ารายสัปดาห์และรายเดือน</p>'+S.acts.map((x,i) =>
+    '<div class="fgrid" style="padding:10px 0;border-top:'+(i?'1px solid var(--line)':'0')+'"><div class="full row"><button class="ghost" data-a="iconpick" data-i="'+i+'" aria-label="เลือกไอคอน" style="padding:4px 8px">'+feImg(x.icon,' style="width:30px;height:30px"')+'</button><input type="color" value="'+colorOk(x.color)+'" data-ai="'+i+'" data-k="color" aria-label="สี"><input class="grow" style="width:auto" value="'+esc(x.name)+'" data-ai="'+i+'" data-k="name" aria-label="ชื่อกิจกรรม"><button class="ghost sm" data-a="delact" data-i="'+i+'">ลบ</button></div>'+
     '<div><label>นาทีต่อสัปดาห์</label><input type="number" inputmode="numeric" min="0" value="'+x.week+'" data-ai="'+i+'" data-k="week"></div>'+
     '<div><label>เป้าทั้งปี (ชม.)</label><input type="number" inputmode="numeric" min="0" value="'+x.goalH+'" data-ai="'+i+'" data-k="goalH"></div>'+
     '<div><label>เป้าจำนวนครั้ง (0 = ไม่ใช้)</label><input type="number" inputmode="numeric" min="0" value="'+x.goalN+'" data-ai="'+i+'" data-k="goalN"></div>'+
     '<div><label>ขั้นต่ำวันหนัก (นาที, 0 = ข้าม)</label><input type="number" inputmode="numeric" min="0" value="'+x.min+'" data-ai="'+i+'" data-k="min"></div></div>').join('')+
-    '<button data-a="addact">+ เพิ่มด้าน</button></div>';
-  h += '<h2>แม่แบบตาราง</h2><div class="card"><div class="row" style="margin-bottom:8px">'+keys.map(k => '<button class="chip'+(k === setTpl ? ' on' : '')+'" data-a="settpl" data-k="'+esc(k)+'">'+esc(S.tpl[k].name)+'</button>').join('')+'<button class="chip" data-a="addtpl">+ แม่แบบ</button></div>'+
+    '<button data-a="addact">+ เพิ่มกิจกรรม</button></div></details>';
+  h += sec('tpl','แม่แบบตาราง','ตารางสัปดาห์สำเร็จรูป ใช้ลงแผนทีเดียวทั้งสัปดาห์')+'<div class="card"><p class="sub" style="margin-bottom:10px">แต่ละแถวคือ วัน · กิจกรรม · เวลาเริ่ม · กี่นาที ใช้ที่แท็บ สัปดาห์ ปุ่ม ลงตารางจากแม่แบบ</p><div class="row" style="margin-bottom:8px">'+keys.map(k => '<button class="chip'+(k === setTpl ? ' on' : '')+'" data-a="settpl" data-k="'+esc(k)+'">'+esc(S.tpl[k].name)+'</button>').join('')+'<button class="chip" data-a="addtpl">+ แม่แบบ</button></div>'+
     '<label for="tplname">ชื่อแม่แบบ</label><div class="row"><input id="tplname" class="grow" style="width:auto" value="'+esc(tp.name)+'" data-tk="name">'+(keys.length > 1 ? '<button class="ghost sm" data-a="deltpl">ลบแม่แบบ</button>' : '')+'</div>'+
+    '<div class="trow thead"><span class="ts">วัน</span><span class="ta">กิจกรรม</span><span class="tt">เวลา</span><span>นาที</span><span></span></div>'+
     tp.rows.map((r,i) => '<div class="trow"><select class="ts" data-ri="'+i+'" data-k="s" aria-label="วัน">'+SLOTS.map((s,j) => '<option value="'+j+'"'+(j === r.s ? ' selected' : '')+'>'+s+'</option>').join('')+'</select>'+
-      '<select class="ta" data-ri="'+i+'" data-k="a" aria-label="ด้าน">'+S.acts.map(x => '<option value="'+esc(x.id)+'"'+(x.id === r.a ? ' selected' : '')+'>'+esc(x.name)+'</option>').join('')+'</select>'+
+      '<select class="ta" data-ri="'+i+'" data-k="a" aria-label="กิจกรรม">'+S.acts.map(x => '<option value="'+esc(x.id)+'"'+(x.id === r.a ? ' selected' : '')+'>'+esc(x.name)+'</option>').join('')+'</select>'+
       '<input class="tt" type="time" value="'+esc(r.t)+'" data-ri="'+i+'" data-k="t" aria-label="เวลา"><input class="tm" type="number" inputmode="numeric" value="'+(+r.m||0)+'" data-ri="'+i+'" data-k="m" aria-label="นาที">'+
       '<button class="ghost" data-a="delrow" data-i="'+i+'" aria-label="ลบแถว">✕</button></div>').join('')+
     '<div class="row"><button data-a="addrow">+ เพิ่มแถว</button><button class="ghost" data-a="sorttpl">เรียงตามวันและเวลา</button></div>'+
-    '<p class="sub">"วันทำงาน 1–5" กับ "วันหยุด 1–2" จะจับคู่กับวันจริงตอนกด ใส่ตามแม่แบบ ซึ่งเลือกวันหยุดของสัปดาห์นั้นได้</p></div>';
-  h += '<h2>ล้างข้อมูล</h2><div class="card"><p class="sub">ลบทุกอย่างแล้วกลับไปเป็นค่าตัวอย่าง'+(P.mode === 'google' ? ' ใน Google Drive ด้วย (ไฟล์สำรองยังอยู่)' : '')+'</p><button class="ghost" data-a="reset">ล้างทั้งหมด</button></div>';
+    '<p class="sub">"วันทำงาน 1–5" กับ "วันหยุด 1–2" จะจับคู่กับวันจริงตอนกด ลงตารางจากแม่แบบ ซึ่งเลือกวันหยุดของสัปดาห์นั้นได้</p></div></details>';
+  h += sec('acct','บัญชีและการซิงค์','เก็บข้อมูลใน Google Drive ใช้ได้หลายเครื่อง')+'<div class="card">'+(P.mode === 'google'
+    ? '<div class="srow"><span class="grow">Google: '+esc(P.email || 'กำลังเชื่อมต่อ')+'<br><span class="sync" id="syncline"></span></span></div><div class="row"><button data-a="syncnow">ซิงค์ตอนนี้</button><button class="ghost" data-a="signout">ออกจากระบบ</button></div>'
+    : '<p class="sub">ตอนนี้ข้อมูลอยู่ในเครื่องนี้เท่านั้น ล็อกอินเพื่อเก็บใน Google Drive ของคุณ ใช้ได้หลายเครื่อง และสำรองให้ทุกวัน</p><button class="pri" data-a="google">เข้าสู่ระบบด้วย Google</button>')+'</div></details>';
+  h += sec('look','หน้าตา','ธีมสว่าง/มืด และสัตว์ประจำแอป')+'<div class="card"><div class="srow"><span class="grow">ธีม</span><select id="themeSel">'+[['','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([v,n]) => '<option value="'+v+'"'+(v === th ? ' selected' : '')+'>'+n+'</option>').join('')+'</select></div>'+
+    '<p class="sub" style="margin-top:8px">สัตว์ประจำแอป</p><div class="pets">'+PETS.map(p => '<label aria-label="'+p+'"><input type="radio" name="pet" value="'+p+'"'+(p === S.pet ? ' checked' : '')+'>'+feImg(p)+'</label>').join('')+'</div></div></details>';
+  h += sec('file','สำรองข้อมูลและไฟล์','สำรอง กู้คืน ส่งออก Excel / PDF')+'<div class="card">'+
+    (P.mode === 'google' ? '<p class="sub">สำรองลง Google Drive อัตโนมัติวันละครั้ง เก็บไว้ 30 ชุดล่าสุด'+(P.lastBackup ? ' (ล่าสุด '+thDate(ymd(new Date(P.lastBackup)))+')' : '')+'</p><div class="row"><button class="pri" data-a="backupnow">สำรองตอนนี้</button><button data-a="restoresheet">กู้คืนจากข้อมูลสำรอง</button></div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0">' : '')+
+    '<div class="row"><button data-a="export">ส่งออก Excel / PDF</button><button data-a="bshare">ส่งออกไฟล์สำรอง</button><button data-a="bimport">นำเข้าไฟล์</button></div><p class="sub" style="margin-top:6px">นำเข้าไฟล์ ใช้ใส่แผนของคุณเองครั้งแรก หรือย้ายข้อมูลจากไฟล์สำรอง</p></div></details>';
+  h += sec('alarm','การแจ้งเตือน','เตือนก่อนเริ่มกี่นาที')+'<div class="card"><label for="alarm">เตือนก่อนเริ่มกี่นาที (ใช้กับไฟล์ปฏิทิน)</label><input id="alarm" type="number" min="0" max="240" inputmode="numeric" value="'+(+S.alarm||0)+'" data-f="alarm"></div></details>';
+  h += sec('ai','ผู้ช่วย AI (Gemini)','ไม่บังคับ ช่วยสรุปและแนะนำแผน')+'<div class="card"><p class="sub">ไม่บังคับ ใช้ API key ฟรีของคุณเอง key เก็บในเครื่องนี้เท่านั้น ตอนถาม แอปจะส่งตัวเลขสรุป (ชื่อด้าน ชั่วโมง เปอร์เซ็นต์ เป้ารายไตรมาส) ไปให้ Google Gemini</p>'+
+    '<p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">สร้าง API key ที่ Google AI Studio</a></p>'+
+    '<label for="gkey">API key</label><input id="gkey" type="password" autocomplete="off" value="'+esc(g?.key||'')+'">'+
+    '<label for="gmodel" style="margin-top:8px">รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</label><input id="gmodel" autocomplete="off" value="'+esc(g?.model||'gemini-flash-latest')+'">'+
+    '<div class="row" style="margin-top:10px"><button class="pri" data-a="gsave">บันทึก</button><button data-a="gtest">ทดสอบ</button>'+(g?.key ? '<button class="ghost" data-a="gclear">เลิกใช้</button>' : '')+'</div><p class="sub" id="gmsg"></p></div></details>';
+  h += sec('reset','ล้างข้อมูล','ลบทุกอย่างแล้วเริ่มใหม่')+'<div class="card"><p class="sub">ลบทุกอย่างแล้วกลับไปเป็นค่าตัวอย่าง'+(P.mode === 'google' ? ' ใน Google Drive ด้วย (ไฟล์สำรองยังอยู่)' : '')+'</p><button class="ghost" data-a="reset">ล้างทั้งหมด</button></div></details>';
   h += '<p class="sub" style="margin-top:24px">ไอคอนจาก Microsoft Fluent Emoji (MIT)</p>';
   return h;
 }
@@ -480,7 +570,7 @@ function drawCharts(){
     for(let mo = 0; mo < 12; mo += (W < 420 ? 3 : 1)){ const k = weeks.findIndex(m => m.getMonth() === mo); if(k >= 0) s += '<text x="'+xs(k-1)+'" y="'+(H-6)+'">'+MON[mo]+'</text>'; }
     cc.setAttribute('viewBox','0 0 '+W+' '+H); cc.innerHTML = s; }
 }
-if(window.ResizeObserver){ const ro = new ResizeObserver(() => { if(tab === 'stats') drawCharts(); }); ro.observe(app); }
+if(window.ResizeObserver){ const ro = new ResizeObserver(() => { if(tab === 'stats' && statPer === 'year') drawCharts(); }); ro.observe(app); }
 
 /* ---------- render ---------- */
 function render(){
@@ -489,7 +579,7 @@ function render(){
   tabs.classList.remove('hidden');
   app.innerHTML = tab === 'today' ? vToday() : tab === 'week' ? vWeek() : tab === 'stats' ? vStats() : vSet();
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  if(tab === 'stats') drawCharts();
+  if(tab === 'stats' && statPer === 'year') drawCharts();
   renderSyncLine();
 }
 
@@ -497,7 +587,7 @@ function render(){
 function editItem(it){
   const isNew = !it.id;
   sheet('<h2>'+(isNew ? 'เพิ่มรายการ' : 'แก้รายการ')+'</h2><form id="f" class="fgrid">'+
-    '<div class="full"><label for="fa">ด้าน</label><select id="fa">'+S.acts.map(x => '<option value="'+esc(x.id)+'"'+(x.id === it.a ? ' selected' : '')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'+
+    '<div class="full"><label for="fa">กิจกรรม</label><select id="fa">'+S.acts.map(x => '<option value="'+esc(x.id)+'"'+(x.id === it.a ? ' selected' : '')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'+
     '<div><label for="fd">วันที่</label><input id="fd" type="date" value="'+esc(it.date)+'" required></div>'+
     '<div><label for="ft">เวลา</label><input id="ft" type="time" value="'+esc(it.t||'')+'"></div>'+
     '<div><label for="fm">นาทีที่วางแผน</label><input id="fm" type="number" inputmode="numeric" min="0" value="'+(+it.m||0)+'"></div>'+
@@ -529,7 +619,7 @@ function markDone(it){
 /* ---------- ใส่ตามแม่แบบ ---------- */
 function tplSheet(){
   const keys = Object.keys(S.tpl);
-  sheet('<h2>ใส่ตามแม่แบบ</h2><p class="sub">สัปดาห์ '+thDate(ymd(wk))+' – '+thDate(ymd(addDays(wk,6)))+'</p><form id="f">'+
+  sheet('<h2>ลงตารางจากแม่แบบ</h2><p class="sub">สัปดาห์ '+thDate(ymd(wk))+' – '+thDate(ymd(addDays(wk,6)))+'</p><form id="f">'+
     '<label>แม่แบบ</label><div class="row" style="margin:6px 0 12px">'+keys.map((k,i) => '<label class="chip"><input type="radio" name="tp" value="'+esc(k)+'"'+(i?'':' checked')+'> '+esc(S.tpl[k].name)+'</label>').join('')+'</div>'+
     '<label>วันหยุดของสัปดาห์นี้</label><div class="row" style="margin:6px 0 12px">'+DAYS.map((d,i) => '<label class="chip"><input type="checkbox" name="off" value="'+i+'"'+(S.off.includes(i)?' checked':'')+'> '+DS[i]+'</label>').join('')+'</div>'+
     '<label class="row" style="color:var(--ink)"><input type="checkbox" id="clr" checked> ลบรายการที่ยังไม่ได้ทำในสัปดาห์นี้ก่อน</label>'+
@@ -618,7 +708,7 @@ async function doImport(){
   try { const o = JSON.parse(txt); d = o.data || o; if(!d || !Array.isArray(d.acts)) throw 0; }
   catch(e){ msg.textContent = 'อ่านไฟล์ไม่ได้ ตรวจว่าเป็นไฟล์จากแอปนี้'; return; }
   if(P.mode === 'google' && auth.token()){ try { await makeBackup('pre'); } catch(e){} }
-  replaceAll(d); closeSheet(); toast('นำเข้าแล้ว: '+S.acts.length+' ด้าน '+S.items.length+' รายการ');
+  replaceAll(d); closeSheet(); toast('นำเข้าแล้ว: '+S.acts.length+' กิจกรรม '+S.items.length+' รายการ');
 }
 
 /* ---------- ส่งออก Excel / PDF (ตัวเขียน xlsx จากเว็บรายรับรายจ่าย) ---------- */
@@ -687,20 +777,20 @@ const ST_TH = {plan:'วางแผนไว้', done:'ทำแล้ว', sk
 function excelFor(R){
   const B = v => ({v, b:true});
   const sum = [[B('สรุปความคืบหน้า')], [R.pr.label], ['ส่งออกเมื่อ '+stamp()], [], [B('ชั่วโมงรวม'), R.tot], [],
-    ['ด้าน','ชั่วโมงที่ทำ','เป้าช่วงนี้ (ชม.)','% ของเป้า','ครั้งที่ทำ','ครั้งที่วางแผน','ไม่ได้ทำ','% ทำตามแผน'].map(B),
+    ['กิจกรรม','ชั่วโมงที่ทำ','เป้าช่วงนี้ (ชม.)','% ของเป้า','ครั้งที่ทำ','ครั้งที่วางแผน','ไม่ได้ทำ','% ทำตามแผน'].map(B),
     ...R.rows.map(r => [r.x.name, r.hours, r.goal, r.pct, r.done, r.planned, r.skip, r.adh ?? ''])];
   const sheets = [{name:'สรุป', cols:[24,14,16,12,12,14,10,14], rows:sum},
-    {name:'บันทึก', cols:[12,8,18,14,14,12,30], rows:[['วันที่','เวลา','ด้าน','นาทีที่วางแผน','นาทีที่ทำจริง','สถานะ','โน้ต'].map(B), ...R.log.map(i => [i.date, i.t||'', act(i.a).name, +i.m||0, i.st === 'done' ? +i.am||0 : 0, ST_TH[i.st]||'', i.n||''])]}];
-  if(R.ms.length) sheets.push({name:'เป้ารายไตรมาส', cols:[18,8,50,10], rows:[['ด้าน','ไตรมาส','เป้า','สำเร็จ'].map(B), ...R.ms.sort((a,b) => a.q-b.q).map(o => [act(o.a).name, 'Q'+o.q, o.t, o.d ? 'ใช่' : ''])]});
+    {name:'บันทึก', cols:[12,8,18,14,14,12,30], rows:[['วันที่','เวลา','กิจกรรม','นาทีที่วางแผน','นาทีที่ทำจริง','สถานะ','โน้ต'].map(B), ...R.log.map(i => [i.date, i.t||'', act(i.a).name, +i.m||0, i.st === 'done' ? +i.am||0 : 0, ST_TH[i.st]||'', i.n||''])]}];
+  if(R.ms.length) sheets.push({name:'เป้ารายไตรมาส', cols:[18,8,50,10], rows:[['กิจกรรม','ไตรมาส','เป้า','สำเร็จ'].map(B), ...R.ms.sort((a,b) => a.q-b.q).map(o => [act(o.a).name, 'Q'+o.q, o.t, o.d ? 'ใช่' : ''])]});
   return xlsx(sheets);
 }
 function printReport(R){
   const tb = (head, rows, nc) => '<table><thead><tr>'+head.map(x => '<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r => '<tr>'+r.map((c,i) => '<td'+(nc.includes(i) ? ' class="n"' : '')+'>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
   let h = '<h1>สรุปความคืบหน้า</h1><p>'+esc(R.pr.label)+' · ส่งออกเมื่อ '+esc(stamp())+' · ชั่วโมงรวม '+esc(Math.round(R.tot*10)/10)+'</p><h2>แต่ละด้าน</h2>'+
     R.rows.map(r => '<div class="rb"><span>'+esc(r.x.name)+'</span><span class="rt"><span style="width:'+clamp(r.pct,0,100)+'%;background:'+colorOk(r.x.color)+'"></span></span><b>'+esc(r.pct)+'%</b></div>').join('')+
-    tb(['ด้าน','ชั่วโมง','เป้า (ชม.)','ครั้งที่ทำ','วางแผน','% ทำตามแผน'], R.rows.map(r => [r.x.name, r.hours, r.goal, r.done, r.planned, r.adh === null ? '–' : r.adh+'%']), [1,2,3,4,5]);
-  if(R.ms.length) h += '<h2>เป้ารายไตรมาส</h2>'+tb(['ด้าน','ไตรมาส','เป้า','สำเร็จ'], R.ms.map(o => [act(o.a).name, 'Q'+o.q, o.t, o.d ? '✓' : '']), []);
-  h += '<h2>บันทึก ('+R.log.length+')</h2>'+tb(['วันที่','เวลา','ด้าน','วางแผน','ทำจริง','สถานะ','โน้ต'], R.log.map(i => [i.date, i.t||'', act(i.a).name, (+i.m||0)+' นาที', i.st === 'done' ? (+i.am||0)+' นาที' : '', ST_TH[i.st]||'', i.n||'']), []);
+    tb(['กิจกรรม','ชั่วโมง','เป้า (ชม.)','ครั้งที่ทำ','วางแผน','% ทำตามแผน'], R.rows.map(r => [r.x.name, r.hours, r.goal, r.done, r.planned, r.adh === null ? '–' : r.adh+'%']), [1,2,3,4,5]);
+  if(R.ms.length) h += '<h2>เป้ารายไตรมาส</h2>'+tb(['กิจกรรม','ไตรมาส','เป้า','สำเร็จ'], R.ms.map(o => [act(o.a).name, 'Q'+o.q, o.t, o.d ? '✓' : '']), []);
+  h += '<h2>บันทึก ('+R.log.length+')</h2>'+tb(['วันที่','เวลา','กิจกรรม','วางแผน','ทำจริง','สถานะ','โน้ต'], R.log.map(i => [i.date, i.t||'', act(i.a).name, (+i.m||0)+' นาที', i.st === 'done' ? (+i.am||0)+' นาที' : '', ST_TH[i.st]||'', i.n||'']), []);
   $('report').innerHTML = h;
   const old = document.title; document.title = 'plan-'+R.pr.key;
   document.body.classList.add('printing');
@@ -817,19 +907,25 @@ document.addEventListener('click', async e => {
     case 'tplsheet': if(tab === 'today') wk = monday(new Date()); tplSheet(); break;
     case 'copyprev': {
       const prev = inWeek(addDays(wk,-7)).filter(i => !i.ex);
-      if(!prev.length){ toast('สัปดาห์ก่อนไม่มีรายการ'); break; }
+      if(!prev.length){ closeSheet(); toast('สัปดาห์ก่อนไม่มีรายการ'); break; }
       keepUndo(); const a0 = ymd(wk), b0 = ymd(addDays(wk,6));
       dropWhere(i => i.date >= a0 && i.date <= b0 && i.st === 'plan');
       for(const p of prev) S.items.push(touch({id:uid(), a:p.a, date:ymd(addDays(parse(p.date),7)), t:p.t, m:p.m, n:p.n, st:'plan', am:0}));
-      save(); render(); toast('คัดลอก '+prev.length+' รายการแล้ว', true); break; }
+      closeSheet(); save(); render(); toast('คัดลอก '+prev.length+' รายการแล้ว', true); break; }
     case 'minday': {
-      const ds = b.dataset.date; keepUndo(); const seen = new Set();
+      const ds = b.dataset.date || $('mdsel')?.value; if(!ds) break; closeSheet(); keepUndo(); const seen = new Set();
       for(const i of S.items) if(i.date === ds && i.st === 'plan' && act(i.a).min > 0 && !seen.has(i.a)){ seen.add(i.a); i.m = act(i.a).min; i.n = 'ขั้นต่ำวันหนัก'; i.keep = 1; touch(i); }
       dropWhere(i => i.date === ds && i.st === 'plan' && !i.keep);
       S.items.forEach(i => delete i.keep);
       for(const x of S.acts) if(x.min > 0 && !seen.has(x.id)) S.items.push(touch({id:uid(), a:x.id, date:ds, t:'12:00', m:x.min, n:'ขั้นต่ำวันหนัก', st:'plan', am:0}));
       save(); render(); toast('เหลือแค่ขั้นต่ำแล้ว', true); break; }
     case 'icssheet': icsSheet(); break;
+    case 'weektools': weekTools(); break;
+    case 'help': helpSheet(); break;
+    case 'gostats': tab = 'stats'; render(); try { scrollTo(0,0); } catch(x){} break;
+    case 'period': statPer = b.dataset.k; P.statPer = statPer; savePrefs(); render(); break;
+    case 'pprev': statOff--; render(); break;
+    case 'pnext': statOff++; render(); break;
     case 'icsshare': doIcs('share'); break;
     case 'icsdl': doIcs('dl'); break;
     case 'yprev': statYear--; render(); break;
@@ -853,7 +949,7 @@ document.addEventListener('click', async e => {
     case 'addrow': S.tpl[setTpl].rows.push(R(0,'19:00',30,S.acts[0]?.id||'')); cfgTouch(); save(); render(); break;
     case 'delrow': S.tpl[setTpl].rows.splice(+b.dataset.i,1); cfgTouch(); save(); render(); break;
     case 'sorttpl': S.tpl[setTpl].rows.sort((p,q2) => p.s-q2.s || String(p.t).localeCompare(q2.t)); cfgTouch(); save(); render(); break;
-    case 'addact': S.acts.push({id:'a'+uid(), name:'ด้านใหม่', icon:'glowing-star', color:'#3a8ee6', week:60, goalH:50, goalN:0, min:0}); cfgTouch(); save(); render(); break;
+    case 'addact': S.acts.push({id:'a'+uid(), name:'กิจกรรมใหม่', icon:'glowing-star', color:'#3a8ee6', week:60, goalH:50, goalN:0, min:0}); cfgTouch(); save(); render(); break;
     case 'delact': { const x = S.acts[+b.dataset.i]; if(!x) break; if(b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'ยืนยันลบ'; break; } S.acts.splice(+b.dataset.i,1); cfgTouch(); save(); render(); break; }
     case 'iconpick': iconSheet(+b.dataset.i); break;
     case 'iconset': { const x = S.acts[+b.dataset.i]; if(x && FE.has(b.value)){ x.icon = b.value; cfgTouch(); save(); closeSheet(); render(); } break; }
@@ -874,6 +970,7 @@ document.addEventListener('change', e => {
   if(el.dataset.ri !== undefined){ const r = S.tpl[setTpl]?.rows[+el.dataset.ri], k = el.dataset.k; if(!r) return; r[k] = (k === 's' || k === 'm') ? +el.value||0 : el.value; cfgTouch(); save(); return; }
   if(el.dataset.tk === 'name' && S.tpl[setTpl]){ S.tpl[setTpl].name = el.value; cfgTouch(); save(); }
 });
+document.addEventListener('toggle', e => { const d = e.target; if(d.dataset?.sec){ d.open ? openSec.add(d.dataset.sec) : openSec.delete(d.dataset.sec); } }, true);
 addEventListener('online', () => scheduleSync(500));
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ if(!document.querySelector('.sheet-bg') && !document.activeElement?.matches?.('input,textarea,select')) render(); scheduleSync(300); } });
 
