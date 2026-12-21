@@ -1,6 +1,7 @@
 // เก็บไฟล์ของแอปไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
 // เมื่อแก้ไฟล์ของแอป ให้เปลี่ยนเลขเวอร์ชันตรงนี้ แอปจะโหลดของใหม่เอง
-const CACHE = 'levelup-v4';
+const CACHE = 'levelup-v5';
+const CAL = 'levelup-cal'; // ไฟล์ปฏิทินที่แอปเพิ่งสร้าง (ดู openIcs ใน app.js)
 const FILES = [
   "./",
   "./index.html",
@@ -87,11 +88,19 @@ const FILES = [
   "./icons/fe/video-game.webp"
 ];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== CAL).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 // ไฟล์ของแอป: ลองเน็ตก่อน ไม่มีเน็ตค่อยใช้ของที่เก็บไว้  ส่วน Google ไม่แตะ
+self.addEventListener('message', e => { if (e.data === 'cal?' && e.ports[0]) e.ports[0].postMessage('cal'); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  // ไฟล์ .ics ที่แอปเพิ่งสร้าง: ส่งให้ Safari เหมือนไฟล์จากเว็บจริง iPhone จึงเปิดหน้า "เพิ่มทั้งหมด" ของปฏิทินให้ทันที
+  if (/\/cal\/[^/]+\.ics$/.test(u.pathname)) {
+    e.respondWith(caches.open(CAL).then(c => c.match(e.request, {ignoreSearch: true})).then(r => r ||
+      new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p style="font:18px sans-serif;padding:24px">ไฟล์ปฏิทินนี้หมดอายุแล้ว กลับไปที่แอปแล้วกด เพิ่มเข้าปฏิทิน อีกครั้ง</p><p style="padding:0 24px"><a href="../">กลับไปที่แอป</a></p>',
+        {status: 404, headers: {'Content-Type': 'text/html; charset=utf-8'}})));
+    return;
+  }
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return r; })
     .catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || caches.match('./index.html'))));
 });
