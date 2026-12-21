@@ -1,0 +1,905 @@
+/* Level Up: วางตารางรายสัปดาห์ บันทึกสิ่งที่ทำ ดูความคืบหน้า
+   ข้อมูลอยู่ในเครื่อง และซิงค์เป็นไฟล์ JSON ใน Google Drive ของผู้ใช้เมื่อล็อกอิน
+   หน้าเว็บนี้ไม่มีแผนของใคร มีแค่ตัวอย่าง แผนจริงมาจาก Drive หรือไฟล์ที่นำเข้า */
+(() => {
+'use strict';
+const CFG = window.APP_CONFIG || {};
+const KEY = 'plan-data-v2', PKEY = 'plan-prefs-v1';
+const SCOPE = 'https://www.googleapis.com/auth/drive.file openid email';
+const DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+const APPKEY = 'plan2027';
+const DAYS = ['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'];
+const DS = ['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
+const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const SLOTS = ['วันทำงาน 1','วันทำงาน 2','วันทำงาน 3','วันทำงาน 4','วันทำงาน 5','วันหยุด 1','วันหยุด 2'];
+const PETS = ['cat-face','dog-face','rabbit-face','bear','panda','fox','tiger-face','koala','hamster','pig-face','mouse-face','monkey-face','frog','penguin','hatching-chick','owl','lion','unicorn','cow-face','turtle','dolphin'];
+const ICONS = ['person-lifting-weights','flexed-biceps','person-running','running-shoe','person-swimming','person-in-lotus-position','books','open-book','memo','pencil','graduation-cap','dumpling','red-envelope','laptop','desktop-computer','robot','chart-increasing','bar-chart','money-bag','coin','light-bulb','brain','artist-palette','guitar','musical-note','camera','seedling','potted-plant','rocket','trophy','hundred-points','glowing-star','fire','alarm-clock','spiral-calendar','check-mark-button','puzzle-piece','video-game','bed','hot-beverage','red-apple','broccoli','house','toolbox','briefcase'];
+const MOODS = ['star-struck','partying-face','hugging-face','sparkles','party-popper','sleeping-face','smiling-face-with-sunglasses'];
+const FE = new Set([...PETS, ...ICONS, ...MOODS]);
+
+/* ---------- ตัวช่วย ---------- */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse = s => { const [y,m,d] = String(s).split('-').map(Number); return new Date(y,(m||1)-1,d||1); };
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const monday = d => { const x = new Date(d.getFullYear(),d.getMonth(),d.getDate()); return addDays(x, -((x.getDay()+6)%7)); };
+const wd = s => (parse(s).getDay()+6)%7;
+const thDate = s => { const d = parse(s); return d.getDate()+' '+MON[d.getMonth()]; };
+const todayS = () => ymd(new Date());
+const nowHM = () => { const d = new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+const stamp = () => { const d = new Date(); return ymd(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes()); };
+const hrs = m => { const h = m/60; return (h >= 10 ? Math.round(h) : Math.round(h*10)/10).toLocaleString('th-TH'); };
+const mins = m => m >= 60 ? (Math.floor(m/60)+' ชม.'+(m%60 ? ' '+(m%60)+' นาที' : '')) : m+' นาที';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const colorOk = c => /^#[0-9a-f]{6}$/i.test(c||'') ? c : '#7c8ca3';
+const feImg = (n, attr = '') => FE.has(n) ? '<img src="icons/fe/'+n+'.webp" alt=""'+attr+'>' : '';
+const inFrame = (() => { try { return window.top !== window.self; } catch(e){ return true; } })();
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+/* ---------- ค่าตัวอย่าง (ไม่มีแผนของใคร) ---------- */
+const R = (s,t,m,a,n='') => ({s,t,m,a,n});
+const DEF_ACTS = [
+  {id:'a1', name:'อ่านหนังสือ', icon:'books', color:'#3a8ee6', week:120, goalH:100, goalN:0, min:10},
+  {id:'a2', name:'ฝึกทักษะใหม่', icon:'light-bulb', color:'#f0a030', week:90, goalH:78, goalN:0, min:0},
+  {id:'a3', name:'งานอดิเรก', icon:'artist-palette', color:'#9b6be0', week:60, goalH:52, goalN:0, min:0}
+];
+const DEF_TPL = {
+  a:{name:'แม่แบบ A (ตัวอย่าง)', rows:[R(0,'19:00',30,'a1'),R(1,'19:00',45,'a2'),R(2,'19:00',30,'a1'),R(3,'19:00',45,'a2'),R(4,'19:00',30,'a1'),R(5,'10:00',60,'a3'),R(6,'10:00',30,'a1')]},
+  b:{name:'แม่แบบ B (ตัวอย่าง)', rows:[R(0,'14:00',30,'a1'),R(1,'14:00',45,'a2'),R(2,'14:00',30,'a1'),R(3,'14:00',45,'a2'),R(4,'14:00',30,'a1'),R(5,'16:00',60,'a3'),R(6,'15:00',30,'a1')]}
+};
+
+/* ---------- สถานะ ---------- */
+let S, P, storeOK = true, dirty = false;
+const fresh = () => ({v:2, acts:structuredClone(DEF_ACTS), tpl:structuredClone(DEF_TPL), items:[], ms:[], alarm:10, off:[5,6], pet:'cat-face', del:{}, cfgAt:0});
+function fix(o){
+  const d = fresh();
+  if(!o || typeof o !== 'object') return d;
+  for(const k of Object.keys(d)) if(o[k] === undefined || o[k] === null) o[k] = d[k];
+  if(!Array.isArray(o.items)) o.items = [];
+  if(!Array.isArray(o.ms)) o.ms = [];
+  if(!Array.isArray(o.acts) || !o.acts.length) o.acts = d.acts;
+  if(!o.tpl || typeof o.tpl !== 'object' || !Object.keys(o.tpl).length) o.tpl = d.tpl;
+  for(const a of o.acts){ a.color = colorOk(a.color); if(!FE.has(a.icon)) a.icon = 'glowing-star'; for(const k of ['week','goalH','goalN','min']) a[k] = +a[k] || 0; }
+  if(!FE.has(o.pet)) o.pet = 'cat-face';
+  return o;
+}
+function load(){
+  try { const raw = localStorage.getItem(KEY); S = fix(raw ? JSON.parse(raw) : null); } catch(e){ storeOK = false; S = fresh(); }
+  try { P = JSON.parse(localStorage.getItem(PKEY) || 'null') || {}; } catch(e){ P = {}; }
+}
+function saveLocal(){ try { localStorage.setItem(KEY, JSON.stringify(S)); storeOK = true; } catch(e){ storeOK = false; } }
+function savePrefs(){ try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch(e){} }
+function save(){ saveLocal(); dirty = true; scheduleSync(1500); }
+const touch = o => { o.u = Date.now(); return o; };
+const cfgTouch = () => { S.cfgAt = Date.now(); };
+function dropWhere(pred){ const now = Date.now(); S.items = S.items.filter(i => { if(pred(i)){ S.del[i.id] = now; return false; } return true; }); }
+
+const act = id => S.acts.find(a => a.id === id) || {id, name:'(ลบแล้ว)', icon:'glowing-star', color:'#7c8ca3', week:0, goalH:0, goalN:0, min:0};
+const sortIt = (a,b) => (a.date+a.t).localeCompare(b.date+b.t);
+const inRange = (a,b) => S.items.filter(i => i.date >= a && i.date <= b).sort(sortIt);
+const inWeek = mon => inRange(ymd(mon), ymd(addDays(mon,6)));
+
+/* ---------- UI state ---------- */
+let tab = 'today', wk = monday(new Date()), statYear = new Date().getFullYear(), chartAct = 'all', setTpl = null, undoBuf = null;
+let needLogin = false, syncing = false, syncErr = '', syncTimer = null;
+if(new Date() < new Date(2027,0,1)) statYear = 2027;
+const app = $('app');
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg, undo){
+  document.querySelector('.toast')?.remove();
+  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status');
+  el.innerHTML = '<span>'+esc(msg)+'</span>'+(undo ? '<button class="sm" data-a="undo">เลิกทำ</button>' : '');
+  document.body.appendChild(el);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), undo ? 6000 : 3000);
+}
+function keepUndo(){ undoBuf = JSON.stringify(S.items); }
+function doUndo(){
+  if(!undoBuf) return;
+  const old = JSON.parse(undoBuf), now = Date.now(), keep = new Set(old.map(i => i.id));
+  for(const i of S.items) if(!keep.has(i.id)) S.del[i.id] = now;
+  for(const i of old){ i.u = now; delete S.del[i.id]; }
+  S.items = old; undoBuf = null; save(); render(); document.querySelector('.toast')?.remove();
+}
+
+/* ---------- sheet (dialog) ---------- */
+function sheet(html, onReady){
+  closeSheet();
+  const bg = document.createElement('div'); bg.className = 'sheet-bg';
+  bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true">'+html+'</div>';
+  bg.addEventListener('click', e => { if(e.target === bg) closeSheet(); });
+  document.body.appendChild(bg);
+  onReady?.(bg.firstChild);
+}
+function closeSheet(){ document.querySelector('.sheet-bg')?.remove(); }
+
+/* ---------- ล็อกอิน Google (OAuth redirect เหมือนเว็บรายรับรายจ่าย) ---------- */
+const auth = {
+  get(){ try { return JSON.parse(localStorage.getItem('plan-auth')||'null'); } catch(e){ return null; } },
+  token(){ const a = this.get(); return a && a.exp > Date.now() + 60000 ? a.token : null; },
+  clear(){ try { localStorage.removeItem('plan-auth'); } catch(e){} },
+  redirectUri(){ return location.origin + location.pathname; },
+  login(silent, opt = {}){
+    const st = uid(); sessionStorage.setItem('oauthState', st);
+    const p = new URLSearchParams({client_id:CFG.GOOGLE_CLIENT_ID, redirect_uri:this.redirectUri(), response_type:'token', scope:SCOPE, include_granted_scopes:'true', state:st});
+    const hint = opt.choose ? '' : (opt.hint || P.email); if(hint) p.set('login_hint', hint);
+    if(opt.choose) p.set('prompt','select_account');
+    if(silent) p.set('prompt','none');
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p);
+  },
+  consumeRedirect(){
+    if(!location.hash.includes('access_token') && !location.hash.includes('error=')) return null;
+    const p = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search);
+    const expect = sessionStorage.getItem('oauthState'); sessionStorage.removeItem('oauthState');
+    if(p.get('error')) return {error:p.get('error')};
+    if(!expect || p.get('state') !== expect) return {error:'state'};
+    if(!String(p.get('scope')||'').includes('drive.file')) return {error:'scope'};
+    localStorage.setItem('plan-auth', JSON.stringify({token:p.get('access_token'), exp:Date.now() + (+p.get('expires_in')||3600)*1000}));
+    return {ok:true};
+  }
+};
+class AuthError extends Error {}
+async function api(url, opt = {}){
+  const tok = auth.token(); if(!tok) throw new AuthError('no token');
+  const r = await fetch(url, {...opt, headers:{'Authorization':'Bearer '+tok, 'Content-Type':'application/json', ...(opt.headers||{})}});
+  if(r.status === 401){ auth.clear(); throw new AuthError('expired'); }
+  if(!r.ok){ const t = await r.text(); throw new Error('HTTP '+r.status+': '+t.slice(0,200)); }
+  if(opt.raw) return r;
+  return r.status === 204 ? null : r.json();
+}
+function startGoogle(){
+  if(!CFG.GOOGLE_CLIENT_ID){ toast('ยังไม่ได้ใส่ Google Client ID ใน config.js'); return; }
+  if(inFrame){ toast('หน้าทดลองนี้ล็อกอินไม่ได้ เปิดจากลิงก์ของคุณเอง'); return; }
+  if(standalone() && !P.email && !sessionStorage.getItem('loginNoted')){
+    sheet('<h2>เข้าสู่ระบบด้วย Google</h2><p>แอปที่เพิ่มไว้หน้าโฮมแยกการล็อกอินจาก Safari ครั้งแรกต้องพิมพ์อีเมลและรหัสผ่าน Google เอง (iPhone เติมรหัสที่บันทึกไว้ให้ได้) หลังจากนั้นแอปจะจำไว้</p><div class="row" style="margin-top:12px"><button class="pri grow" data-a="gogoogle">ไปต่อ</button><button class="ghost" data-a="close">ยกเลิก</button></div>');
+    return;
+  }
+  if(P.mode !== 'google'){ P.carry = true; }
+  P.mode = 'google'; savePrefs(); auth.login(false);
+}
+async function ensureEmail(){
+  if(P.email) return;
+  const u = await api('https://openidconnect.googleapis.com/v1/userinfo');
+  P.email = u.email || ''; savePrefs();
+}
+function signOut(){
+  const tok = auth.token();
+  if(tok) fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(tok), {method:'POST'}).catch(() => {});
+  auth.clear(); P = {mode:null}; savePrefs(); needLogin = false; render(); toast('ออกจากระบบแล้ว ข้อมูลในเครื่องยังอยู่');
+}
+
+/* ---------- Google Drive: ไฟล์ข้อมูล + สำรอง ---------- */
+const q = s => encodeURIComponent(s);
+async function folderId(){
+  if(P.folderId) return P.folderId;
+  const f = await api(DRIVE+'?q='+q("appProperties has { key='"+APPKEY+"' and value='folder' } and trashed=false")+'&fields=files(id)&spaces=drive');
+  let id = f.files?.[0]?.id;
+  if(!id) id = (await api(DRIVE+'?fields=id', {method:'POST', body:JSON.stringify({name:CFG.FOLDER_NAME||'Level Up', mimeType:'application/vnd.google-apps.folder', appProperties:{[APPKEY]:'folder'}})})).id;
+  P.folderId = id; savePrefs(); return id;
+}
+async function findDataFile(){
+  if(P.fileId){
+    try { const m = await api(DRIVE+'/'+P.fileId+'?fields=id,trashed'); if(m && !m.trashed) return m.id; }
+    catch(e){ if(e instanceof AuthError) throw e; }
+  }
+  const f = await api(DRIVE+'?q='+q("appProperties has { key='"+APPKEY+"' and value='data' } and trashed=false")+'&orderBy=modifiedTime desc&fields=files(id)&spaces=drive');
+  P.fileId = f.files?.[0]?.id || null; savePrefs(); return P.fileId;
+}
+async function readJson(id){ const r = await api(DRIVE+'/'+id+'?alt=media', {raw:true}); return r.json(); }
+async function createJson(name, data, props){
+  const b = 'plan'+uid(), meta = {name, mimeType:'application/json', parents:[await folderId()], appProperties:props};
+  const body = '--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(data)+'\r\n--'+b+'--';
+  return (await api(UPLOAD+'?uploadType=multipart&fields=id', {method:'POST', body, headers:{'Content-Type':'multipart/related; boundary='+b}})).id;
+}
+async function writeData(id, data){
+  const wrap = {app:APPKEY, v:2, at:new Date().toISOString(), data};
+  if(id){ await api(UPLOAD+'/'+id+'?uploadType=media', {method:'PATCH', body:JSON.stringify(wrap)}); return id; }
+  const nid = await createJson('ข้อมูลแผน.json', wrap, {[APPKEY]:'data'}); P.fileId = nid; savePrefs(); return nid;
+}
+
+/* รวมข้อมูลสองฝั่ง: รายการไหนแก้ทีหลังชนะ รายการที่ลบแล้วไม่กลับมา ตั้งค่าใช้ฝั่งที่แก้ล่าสุด */
+function merge(L, Rm){
+  const del = {...(Rm.del||{})};
+  for(const [k,v] of Object.entries(L.del||{})) if(!(del[k] >= v)) del[k] = v;
+  const pick = (a, b) => { const m = new Map(); for(const x of [...(a||[]), ...(b||[])]){ const o = m.get(x.id); if(!o || (x.u||0) > (o.u||0)) m.set(x.id, x); } return [...m.values()].filter(x => !(del[x.id] >= (x.u||0))); };
+  const cfg = (L.cfgAt||0) >= (Rm.cfgAt||0) ? L : Rm;
+  const old = Date.now() - 180*864e5; for(const k of Object.keys(del)) if(del[k] < old) delete del[k];
+  return fix({v:2, acts:cfg.acts, tpl:cfg.tpl, alarm:cfg.alarm, off:cfg.off, pet:cfg.pet, cfgAt:cfg.cfgAt||0, items:pick(L.items, Rm.items), ms:pick(L.ms, Rm.ms), del});
+}
+function scheduleSync(ms){ clearTimeout(syncTimer); if(P.mode === 'google') syncTimer = setTimeout(sync, ms); }
+async function sync(){
+  if(P.mode !== 'google' || inFrame) return;
+  if(syncing){ scheduleSync(2000); return; }
+  if(!navigator.onLine){ syncErr = 'ออฟไลน์ จะซิงค์เมื่อมีเน็ต'; renderSyncLine(); return; }
+  if(!auth.token()){ needLogin = true; render(); return; }
+  syncing = true; dirty = false; syncErr = ''; renderSyncLine();
+  try {
+    await ensureEmail();
+    const id = await findDataFile();
+    const remote = id ? await readJson(id).catch(() => null) : null;
+    const before = JSON.stringify(S);
+    let merged;
+    if(remote?.data && !S.replace) merged = merge(S, fix(remote.data));
+    else {
+      merged = fix(JSON.parse(before)); delete merged.replace;
+      if(remote?.data){ const now = Date.now(), have = new Set([...merged.items, ...merged.ms].map(x => x.id)); for(const x of [...(remote.data.items||[]), ...(remote.data.ms||[])]) if(!have.has(x.id)) merged.del[x.id] = now; }
+    }
+    if(P.carry){ delete P.carry; savePrefs(); }
+    const changed = JSON.stringify(merged) !== before;
+    S = merged; saveLocal();
+    if(!remote?.data || JSON.stringify(merged) !== JSON.stringify(fix(remote.data))) await writeData(id, merged);
+    P.lastSync = Date.now(); savePrefs(); needLogin = false;
+    if(changed) render(); else renderSyncLine();
+    autoBackup();
+  } catch(e){
+    if(e instanceof AuthError){ needLogin = true; render(); }
+    else { syncErr = 'ซิงค์ไม่สำเร็จ จะลองใหม่ภายหลัง'; console.error(e); }
+  } finally {
+    syncing = false; renderSyncLine();
+    if(dirty) scheduleSync(1500);
+  }
+}
+const BK_LABEL = {auto:'อัตโนมัติ', manual:'กดสำรองเอง', pre:'ก่อนกู้คืน'};
+async function makeBackup(kind){
+  const data = JSON.parse(JSON.stringify(S));
+  await createJson('สำรอง '+stamp().replace(':','-')+' ('+BK_LABEL[kind]+').json', {app:APPKEY, v:2, at:new Date().toISOString(), data}, {[APPKEY]:'backup', kind, n:String(data.items.length)});
+  P.lastBackup = Date.now(); savePrefs();
+  if(kind === 'auto'){ try { const old = (await listBackups()).filter(f => f.appProperties?.kind === 'auto').slice(30); for(const f of old) await api(DRIVE+'/'+f.id, {method:'DELETE'}); } catch(e){ console.error(e); } }
+}
+async function listBackups(){
+  const f = await api(DRIVE+'?q='+q("'"+await folderId()+"' in parents and appProperties has { key='"+APPKEY+"' and value='backup' } and trashed=false")+'&orderBy=createdTime desc&pageSize=100&fields=files(id,name,createdTime,appProperties)&spaces=drive');
+  return f.files || [];
+}
+async function autoBackup(){
+  if(P.lastAutoBackup === todayS() || !S.items.length) return;
+  try { await makeBackup('auto'); P.lastAutoBackup = todayS(); savePrefs(); } catch(e){ console.error('backup', e); }
+}
+async function backupNow(){
+  if(P.mode !== 'google'){ toast('ล็อกอิน Google ก่อน หรือใช้ ส่งออกไฟล์สำรอง'); return; }
+  toast('กำลังสำรอง…');
+  try { await sync(); await makeBackup('manual'); toast('สำรองลง Google Drive แล้ว'); render(); } catch(e){ toast(e instanceof AuthError ? 'ต้องล็อกอินใหม่ก่อน' : 'สำรองไม่สำเร็จ'); }
+}
+async function restoreSheet(){
+  if(P.mode !== 'google'){ toast('ล็อกอิน Google ก่อน'); return; }
+  let list;
+  try { list = await listBackups(); } catch(e){ toast(e instanceof AuthError ? 'ต้องล็อกอินใหม่ก่อน' : 'โหลดรายการสำรองไม่ได้'); return; }
+  sheet('<h2>กู้คืนจากข้อมูลสำรอง</h2><p class="sub">ข้อมูลตอนนี้จะถูกแทนที่ แอปจะสำรองสถานะปัจจุบันไว้ก่อนทุกครั้ง จึงย้อนกลับได้</p>'+
+    (list.length ? list.map(f => { const d = new Date(f.createdTime); return '<div class="srow"><span class="grow">'+esc(ymd(d).split('-').reverse().join('/')+' '+pad(d.getHours())+':'+pad(d.getMinutes()))+'<br><span class="sub">'+esc(BK_LABEL[f.appProperties?.kind]||'')+' · '+esc(f.appProperties?.n||'?')+' รายการ</span></span><button class="sm" data-a="restore" data-id="'+esc(f.id)+'">กู้คืน</button></div>'; }).join('') : '<p class="empty">ยังไม่มีข้อมูลสำรอง</p>')+
+    '<button class="ghost wide" data-a="close" style="margin-top:12px">ปิด</button>');
+}
+async function doRestore(id, btn){
+  if(btn.dataset.sure !== '1'){ btn.dataset.sure = '1'; btn.textContent = 'ยืนยัน'; btn.classList.add('pri'); return; }
+  try {
+    btn.disabled = true; await makeBackup('pre');
+    const w = await readJson(id); if(!w?.data) throw new Error('bad');
+    replaceAll(w.data); closeSheet(); toast('กู้คืนแล้ว');
+  } catch(e){ toast('กู้คืนไม่สำเร็จ'); btn.disabled = false; }
+}
+function replaceAll(data){
+  const now = Date.now(), old = new Set([...S.items, ...S.ms].map(x => x.id));
+  const n = fix(JSON.parse(JSON.stringify(data)));
+  n.del = {}; for(const id of old) n.del[id] = now;
+  for(const x of [...n.items, ...n.ms]){ x.u = now; delete n.del[x.id]; }
+  n.cfgAt = now; n.replace = true; S = n; save(); render();
+}
+
+/* ---------- สถิติ ---------- */
+function doneMin(aid, from, to){ let s = 0; for(const i of S.items) if(i.st === 'done' && (!aid || i.a === aid) && i.date >= from && i.date <= to) s += (+i.am || 0); return s; }
+function doneN(aid, from, to){ let s = 0; for(const i of S.items) if(i.st === 'done' && i.a === aid && i.date >= from && i.date <= to) s++; return s; }
+function adherence(aid, from, to){
+  let p = 0, d = 0; const t = todayS();
+  for(const i of S.items) if(!i.ex && (!aid || i.a === aid) && i.date >= from && i.date <= to){ if(i.st === 'done'){ p++; d++; } else if(i.st === 'skip' || i.date < t) p++; }
+  return {p, d, pct: p ? Math.round(d/p*100) : null};
+}
+function yearFrac(y){ const t = new Date(), a = new Date(y,0,1), b = new Date(y+1,0,1); return clamp((t-a)/(b-a), 0, 1); }
+function streak(){
+  const days = new Set(S.items.filter(i => i.st === 'done').map(i => i.date));
+  let d = new Date(), n = 0; if(!days.has(ymd(d))) d = addDays(d,-1);
+  while(days.has(ymd(d))){ n++; d = addDays(d,-1); }
+  return n;
+}
+
+/* ---------- แถวรายการ ---------- */
+function itemRow(i, mode){
+  const a = act(i.a), cls = i.st === 'done' ? 'done' : i.st === 'skip' ? 'skip' : '';
+  let right;
+  if(i.st === 'plan') right = '<button class="ok sm" data-a="done" data-id="'+esc(i.id)+'">ทำแล้ว</button><button class="ghost sm" data-a="skip" data-id="'+esc(i.id)+'">ไม่ได้ทำ</button>';
+  else if(i.st === 'done') right = '<button class="ghost sm" data-a="edit" data-id="'+esc(i.id)+'">'+esc(mins(+i.am||0))+'</button>';
+  else right = '<button class="ghost sm" data-a="replan" data-id="'+esc(i.id)+'">ยกเลิก</button>';
+  const when = (mode === 'withdate' ? DS[wd(i.date)]+' '+thDate(i.date)+' · ' : '') + esc(i.t||'');
+  return '<div class="it '+cls+'"><span class="ic" style="background:'+colorOk(a.color)+'33">'+feImg(a.icon)+'</span>'+
+    '<div data-a="edit" data-id="'+esc(i.id)+'" style="cursor:pointer"><div class="t">'+when+' · '+(+i.m||0)+' นาที'+(i.ex?' · นอกแผน':'')+'</div><div class="n">'+esc(a.name)+'</div>'+(i.n?'<div class="note">'+esc(i.n)+'</div>':'')+'</div>'+
+    '<div class="acts">'+right+'</div></div>';
+}
+const aname = a => '<span class="aname">'+feImg(a.icon)+esc(a.name)+'</span>';
+
+/* ---------- หน้าต่าง ๆ ---------- */
+function banners(){
+  let h = '';
+  if(inFrame) h += '<p class="warn">นี่คือหน้าทดลองใช้ ล็อกอิน ส่งไฟล์ และการเก็บข้อมูลใช้ไม่ได้ที่นี่ ใช้จริงให้เปิดจากลิงก์ GitHub Pages ของคุณเองแล้วเพิ่มลงหน้าจอโฮม</p>';
+  else if(!storeOK) h += '<p class="warn">เบราว์เซอร์นี้ไม่ยอมให้เก็บข้อมูลในเครื่อง สิ่งที่บันทึกจะหายเมื่อปิดหน้า</p>';
+  if(P.mode === 'google' && needLogin) h += '<div class="warn">การล็อกอิน Google หมดอายุ ข้อมูลยังบันทึกในเครื่องได้ และจะซิงค์เมื่อเข้าสู่ระบบอีกครั้ง<br><button class="pri sm" data-a="relogin">เข้าสู่ระบบอีกครั้ง</button></div>';
+  return h;
+}
+function weekBars(mon){
+  const a = ymd(mon), b = ymd(addDays(mon,6));
+  return S.acts.filter(x => x.week > 0).map(x => {
+    const m = doneMin(x.id, a, b), p = clamp(m/x.week*100, 0, 100);
+    return '<div><div class="row" style="justify-content:space-between;font-size:14px">'+aname(x)+'<span class="sub">'+hrs(m)+' / '+hrs(x.week)+' ชม.</span></div><div class="prog"><i style="width:'+p+'%;background:'+colorOk(x.color)+'"></i></div></div>';
+  }).join('');
+}
+function vWelcome(){
+  return '<div class="welcome">'+feImg(S.pet)+'<h1 style="margin-top:10px">Level Up</h1><p class="sub">วางตารางรายสัปดาห์ บันทึกว่าทำจริงไหม และดูความคืบหน้าทั้งปี</p></div>'+banners()+
+    '<div class="card"><button class="pri wide" data-a="google">เข้าสู่ระบบด้วย Google</button><p class="sub" style="margin-top:8px">ข้อมูลเก็บเป็นไฟล์ใน Google Drive ของคุณเอง แอปเห็นเฉพาะไฟล์ที่แอปสร้าง ใช้ได้ทั้งมือถือและคอม และสำรองให้ทุกวัน</p></div>'+
+    '<div class="card"><button class="ghost wide" data-a="local">ลองใช้โดยไม่ล็อกอิน</button><p class="sub" style="margin-top:8px">ข้อมูลอยู่ในเครื่องนี้เท่านั้น ล็อกอินทีหลังได้ ข้อมูลจะย้ายขึ้น Drive ให้</p></div>';
+}
+function vToday(){
+  const t = todayS(), mon = monday(new Date());
+  const items = S.items.filter(i => i.date === t).sort(sortIt);
+  const back = ymd(addDays(new Date(), -7));
+  const late = S.items.filter(i => i.st === 'plan' && i.date < t && i.date >= back).sort(sortIt);
+  const left = items.filter(i => i.st === 'plan'), doneT = items.filter(i => i.st === 'done');
+  const next = left.find(i => i.t >= nowHM()) || left[0];
+  const wkItems = inWeek(mon), st = streak(), d = new Date();
+  let say, mood = '';
+  if(!items.length) say = wkItems.length ? 'วันนี้ไม่มีแผน พักให้เต็มที่' : 'มาวางแผนสัปดาห์นี้กัน';
+  else if(!left.length && doneT.length){ say = 'ครบทุกอย่างแล้ววันนี้ เก่งมาก'; mood = 'trophy'; }
+  else if(!left.length) say = 'วันนี้ผ่านไปแล้ว พรุ่งนี้เริ่มใหม่';
+  else say = 'เหลืออีก '+left.length+' อย่าง'+(doneT.length ? ' ทำไปแล้ว '+doneT.length+' อย่าง' : '')+' สู้ ๆ นะ';
+  let h = '<div class="top"><div><p class="sub">วัน'+DAYS[(d.getDay()+6)%7]+'ที่ '+d.getDate()+' '+MON[d.getMonth()]+' '+(d.getFullYear()+543)+'</p><h1>วันนี้</h1></div>'+
+    '<button class="pri" data-a="new" data-date="'+t+'">+ บันทึกเพิ่ม</button></div>'+banners();
+  h += '<div class="hero">'+feImg(S.pet)+'<div class="grow"><div class="say">'+esc(say)+'</div>'+(st > 1 ? '<div class="row sub" style="gap:4px;margin-top:4px">'+feImg('fire',' style="width:20px;height:20px"')+'ทำต่อเนื่อง '+st+' วัน</div>' : '')+(next ? '<div class="sub" style="margin-top:4px">ถัดไป '+esc(next.t)+' · '+esc(act(next.a).name)+' '+next.m+' นาที</div>' : '')+'</div>'+(mood ? feImg(mood,' style="width:48px;height:48px"') : '')+'</div>';
+  h += '<div class="card">'+(items.length ? items.map(i => itemRow(i)).join('') : '<p class="empty">วันนี้ยังไม่มีรายการ</p>'+(wkItems.length ? '' : '<button class="pri" data-a="tplsheet">วางแผนสัปดาห์นี้จากแม่แบบ</button>'))+'</div>';
+  if(late.length) h += '<h2>ยังไม่ได้บันทึก</h2><div class="card">'+late.map(i => itemRow(i,'withdate')).join('')+'</div>';
+  h += '<h2>สัปดาห์นี้</h2><div class="card">'+(weekBars(mon) || '<p class="empty">ยังไม่ได้ตั้งเป้าต่อสัปดาห์</p>')+'</div>';
+  if(P.mode !== 'google' && S.items.length > 10){
+    const lb = P.lastExport ? Math.floor((Date.now()-P.lastExport)/864e5) : null;
+    if(lb === null || lb > 14) h += '<p class="warn">ข้อมูลอยู่ในเครื่องนี้เท่านั้น และยังไม่ได้สำรองมา'+(lb === null ? 'เลย' : ' '+lb+' วัน')+' ล็อกอิน Google ในหน้า ตั้งค่า เพื่อให้สำรองอัตโนมัติ</p>';
+  }
+  return h;
+}
+function vWeek(){
+  const items = inWeek(wk), t = todayS();
+  const lbl = thDate(ymd(wk))+' – '+thDate(ymd(addDays(wk,6)))+' '+(addDays(wk,6).getFullYear()+543);
+  let h = '<div class="top"><div><p class="sub">'+lbl+'</p><h1>สัปดาห์</h1></div><div class="row"><button class="sm" data-a="wprev" aria-label="สัปดาห์ก่อน">‹</button><button class="sm" data-a="wnow">สัปดาห์นี้</button><button class="sm" data-a="wnext" aria-label="สัปดาห์ถัดไป">›</button></div></div>'+banners();
+  h += '<div class="row" style="margin:12px 0"><button class="pri" data-a="tplsheet">ใส่ตามแม่แบบ</button><button data-a="copyprev">คัดลอกสัปดาห์ก่อน</button><button data-a="icssheet">ส่งเข้าปฏิทิน iPhone</button></div>';
+  const plannedMin = items.filter(i => i.st !== 'skip').reduce((s,i) => s + (+i.m||0), 0), dm = doneMin('', ymd(wk), ymd(addDays(wk,6)));
+  h += '<p class="sub">วางแผนไว้ '+hrs(plannedMin)+' ชม. · ทำแล้ว '+hrs(dm)+' ชม.</p>';
+  for(let k = 0; k < 7; k++){
+    const ds = ymd(addDays(wk,k)), di = items.filter(i => i.date === ds);
+    h += '<div class="day"><h3><span>'+DAYS[k]+' '+thDate(ds)+(ds === t ? '<span class="today-tag">วันนี้</span>' : '')+'</span><span class="row"><button class="ghost sm" data-a="minday" data-date="'+ds+'">วันหนัก</button><button class="sm" data-a="new" data-date="'+ds+'" aria-label="เพิ่มรายการวัน'+DAYS[k]+'">+</button></span></h3>'+
+      '<div class="card" style="margin:4px 0">'+(di.length ? di.map(i => itemRow(i)).join('') : '<p class="empty">ว่าง</p>')+'</div></div>';
+  }
+  const mins0 = S.acts.filter(a => a.min > 0).map(a => a.name+' '+a.min+' นาที').join(' และ ');
+  h += '<p class="sub" style="margin-top:14px">ปุ่ม วันหนัก ใช้กับวันที่ทำงานยาว จะเหลือแค่ขั้นต่ำ'+(mins0 ? ' คือ '+esc(mins0) : ' (ตั้งขั้นต่ำของแต่ละด้านได้ในหน้า ตั้งค่า)')+'</p>';
+  return h;
+}
+function vStats(){
+  const y = statYear, a = y+'-01-01', b = y+'-12-31', frac = yearFrac(y);
+  const totMin = doneMin('', a, b), adh = adherence('', a, b);
+  const goalTot = S.acts.reduce((s,x) => s + (+x.goalH||0), 0);
+  let h = '<div class="top"><div><p class="sub">ปี '+y+' (พ.ศ. '+(y+543)+')</p><h1>ความคืบหน้า</h1></div><div class="row"><button class="sm" data-a="yprev" aria-label="ปีก่อน">‹</button><button class="sm" data-a="ynext" aria-label="ปีถัดไป">›</button><button class="sm" data-a="export">Excel / PDF</button></div></div>'+banners();
+  h += '<div class="kpis" style="margin:14px 0"><div class="kpi card"><b>'+hrs(totMin)+'</b><span>ชั่วโมงรวมทั้งปี</span></div><div class="kpi card"><b>'+(goalTot ? Math.round(totMin/60/goalTot*100) : 0)+'%</b><span>ของเป้าชั่วโมงทั้งปี</span></div><div class="kpi card"><b>'+(adh.pct === null ? '–' : adh.pct+'%')+'</b><span>ทำตามแผน ('+adh.d+'/'+adh.p+')</span></div></div>';
+  h += aiCard();
+  h += '<h2>ชั่วโมงต่อสัปดาห์</h2><div class="card"><div class="row" style="margin-bottom:8px">'+
+    ['all',...S.acts.map(x => x.id)].map(id => '<button class="chip'+(chartAct === id ? ' on' : '')+'" data-a="chart" data-id="'+esc(id)+'">'+(id === 'all' ? 'ทุกด้าน' : feImg(act(id).icon)+esc(act(id).name))+'</button>').join('')+
+    '</div><svg class="chart" id="cw" height="180" role="img" aria-label="กราฟชั่วโมงต่อสัปดาห์"></svg></div>';
+  h += '<h2>สะสมเทียบเส้นเป้า</h2><div class="card"><svg class="chart" id="cc" height="200" role="img" aria-label="กราฟชั่วโมงสะสมเทียบเป้า"></svg><div class="legend"><span><span class="dot" style="background:var(--sky)"></span> ทำได้จริง</span><span>- - - ควรได้ตามเป้า</span></div></div>';
+  h += '<h2>แต่ละด้าน</h2>';
+  for(const x of S.acts){
+    const m = doneMin(x.id, a, b), g = (+x.goalH||0)*60, p = g ? Math.round(m/g*100) : 0, ad = adherence(x.id, a, b);
+    const n = doneN(x.id, a, b), ms = S.ms.filter(o => o.a === x.id && (+o.y||y) === y).sort((p1,p2) => p1.q-p2.q), msd = ms.filter(o => o.d).length;
+    const pace = g ? m - g*frac : 0;
+    h += '<div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:18px">'+aname(x)+'</b><b style="font-size:22px">'+p+'%</b></div>'+
+      '<div class="prog"><i style="width:'+clamp(p,0,100)+'%;background:'+colorOk(x.color)+'"></i></div>'+
+      '<p class="sub">'+hrs(m)+' จาก '+hrs(g)+' ชม. · '+n+' ครั้ง'+(x.goalN ? ' จาก '+x.goalN+' ครั้ง ('+Math.round(n/x.goalN*100)+'%)' : '')+' · ทำตามแผน '+(ad.pct === null ? '–' : ad.pct+'%')+'</p>'+
+      (g && frac > 0 && frac < 1 ? '<p class="sub">'+(pace >= 0 ? 'นำหน้าเป้า '+hrs(pace)+' ชม.' : 'ตามหลังเป้า '+hrs(-pace)+' ชม.')+'</p>' : '')+
+      '<h3 class="row" style="justify-content:space-between"><span>เป้ารายไตรมาส'+(ms.length ? ' '+msd+'/'+ms.length+' ('+Math.round(msd/ms.length*100)+'%)' : '')+'</span><button class="ghost sm" data-a="msedit" data-id="'+esc(x.id)+'">แก้เป้า</button></h3>'+
+      (ms.length ? ms.map(o => '<label class="ms'+(o.d?' d':'')+'"><input type="checkbox" data-a="ms" data-id="'+esc(o.id)+'"'+(o.d?' checked':'')+'><span><b>Q'+o.q+'</b> '+esc(o.t)+'</span></label>').join('') : '<p class="empty">ยังไม่มีเป้ารายไตรมาส</p>')+'</div>';
+  }
+  return h;
+}
+function vSet(){
+  const keys = Object.keys(S.tpl); if(!keys.includes(setTpl)) setTpl = keys[0];
+  const tp = S.tpl[setTpl], th = (() => { try { return localStorage.getItem('theme') || ''; } catch(e){ return ''; } })();
+  const g = gemCfg();
+  let h = '<div class="top"><h1>ตั้งค่า</h1></div>'+banners();
+  h += '<h2>บัญชีและการซิงค์</h2><div class="card">'+(P.mode === 'google'
+    ? '<div class="srow"><span class="grow">Google: '+esc(P.email || 'กำลังเชื่อมต่อ')+'<br><span class="sync" id="syncline"></span></span></div><div class="row"><button data-a="syncnow">ซิงค์ตอนนี้</button><button class="ghost" data-a="signout">ออกจากระบบ</button></div>'
+    : '<p class="sub">ตอนนี้ข้อมูลอยู่ในเครื่องนี้เท่านั้น ล็อกอินเพื่อเก็บใน Google Drive ของคุณ ใช้ได้หลายเครื่อง และสำรองให้ทุกวัน</p><button class="pri" data-a="google">เข้าสู่ระบบด้วย Google</button>')+'</div>';
+  h += '<h2>หน้าตา</h2><div class="card"><div class="srow"><span class="grow">ธีม</span><select id="themeSel">'+[['','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([v,n]) => '<option value="'+v+'"'+(v === th ? ' selected' : '')+'>'+n+'</option>').join('')+'</select></div>'+
+    '<p class="sub" style="margin-top:8px">สัตว์ประจำแอป</p><div class="pets">'+PETS.map(p => '<label aria-label="'+p+'"><input type="radio" name="pet" value="'+p+'"'+(p === S.pet ? ' checked' : '')+'>'+feImg(p)+'</label>').join('')+'</div></div>';
+  h += '<h2>สำรองข้อมูลและไฟล์</h2><div class="card">'+
+    (P.mode === 'google' ? '<p class="sub">สำรองลง Google Drive อัตโนมัติวันละครั้ง เก็บไว้ 30 ชุดล่าสุด'+(P.lastBackup ? ' (ล่าสุด '+thDate(ymd(new Date(P.lastBackup)))+')' : '')+'</p><div class="row"><button class="pri" data-a="backupnow">สำรองตอนนี้</button><button data-a="restoresheet">กู้คืนจากข้อมูลสำรอง</button></div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0">' : '')+
+    '<div class="row"><button data-a="export">ส่งออก Excel / PDF</button><button data-a="bshare">ส่งออกไฟล์สำรอง</button><button data-a="bimport">นำเข้าไฟล์</button></div><p class="sub" style="margin-top:6px">นำเข้าไฟล์ ใช้ใส่แผนของคุณเองครั้งแรก หรือย้ายข้อมูลจากไฟล์สำรอง</p></div>';
+  h += '<h2>การแจ้งเตือน</h2><div class="card"><label for="alarm">เตือนก่อนเริ่มกี่นาที (ใช้กับไฟล์ปฏิทิน)</label><input id="alarm" type="number" min="0" max="240" inputmode="numeric" value="'+(+S.alarm||0)+'" data-f="alarm"></div>';
+  h += '<h2>ผู้ช่วย AI (Gemini)</h2><div class="card"><p class="sub">ไม่บังคับ ใช้ API key ฟรีของคุณเอง key เก็บในเครื่องนี้เท่านั้น ตอนถาม แอปจะส่งตัวเลขสรุป (ชื่อด้าน ชั่วโมง เปอร์เซ็นต์ เป้ารายไตรมาส) ไปให้ Google Gemini</p>'+
+    '<p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">สร้าง API key ที่ Google AI Studio</a></p>'+
+    '<label for="gkey">API key</label><input id="gkey" type="password" autocomplete="off" value="'+esc(g?.key||'')+'">'+
+    '<label for="gmodel" style="margin-top:8px">รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</label><input id="gmodel" autocomplete="off" value="'+esc(g?.model||'gemini-flash-latest')+'">'+
+    '<div class="row" style="margin-top:10px"><button class="pri" data-a="gsave">บันทึก</button><button data-a="gtest">ทดสอบ</button>'+(g?.key ? '<button class="ghost" data-a="gclear">เลิกใช้</button>' : '')+'</div><p class="sub" id="gmsg"></p></div>';
+  h += '<h2>ด้านและเป้าทั้งปี</h2><div class="card">'+S.acts.map((x,i) =>
+    '<div class="fgrid" style="padding:10px 0;border-top:'+(i?'1px solid var(--line)':'0')+'"><div class="full row"><button class="ghost" data-a="iconpick" data-i="'+i+'" aria-label="เลือกไอคอน" style="padding:4px 8px">'+feImg(x.icon,' style="width:30px;height:30px"')+'</button><input type="color" value="'+colorOk(x.color)+'" data-ai="'+i+'" data-k="color" aria-label="สี"><input class="grow" style="width:auto" value="'+esc(x.name)+'" data-ai="'+i+'" data-k="name" aria-label="ชื่อด้าน"><button class="ghost sm" data-a="delact" data-i="'+i+'">ลบ</button></div>'+
+    '<div><label>นาทีต่อสัปดาห์</label><input type="number" inputmode="numeric" min="0" value="'+x.week+'" data-ai="'+i+'" data-k="week"></div>'+
+    '<div><label>เป้าทั้งปี (ชม.)</label><input type="number" inputmode="numeric" min="0" value="'+x.goalH+'" data-ai="'+i+'" data-k="goalH"></div>'+
+    '<div><label>เป้าจำนวนครั้ง (0 = ไม่ใช้)</label><input type="number" inputmode="numeric" min="0" value="'+x.goalN+'" data-ai="'+i+'" data-k="goalN"></div>'+
+    '<div><label>ขั้นต่ำวันหนัก (นาที, 0 = ข้าม)</label><input type="number" inputmode="numeric" min="0" value="'+x.min+'" data-ai="'+i+'" data-k="min"></div></div>').join('')+
+    '<button data-a="addact">+ เพิ่มด้าน</button></div>';
+  h += '<h2>แม่แบบตาราง</h2><div class="card"><div class="row" style="margin-bottom:8px">'+keys.map(k => '<button class="chip'+(k === setTpl ? ' on' : '')+'" data-a="settpl" data-k="'+esc(k)+'">'+esc(S.tpl[k].name)+'</button>').join('')+'<button class="chip" data-a="addtpl">+ แม่แบบ</button></div>'+
+    '<label for="tplname">ชื่อแม่แบบ</label><div class="row"><input id="tplname" class="grow" style="width:auto" value="'+esc(tp.name)+'" data-tk="name">'+(keys.length > 1 ? '<button class="ghost sm" data-a="deltpl">ลบแม่แบบ</button>' : '')+'</div>'+
+    tp.rows.map((r,i) => '<div class="trow"><select class="ts" data-ri="'+i+'" data-k="s" aria-label="วัน">'+SLOTS.map((s,j) => '<option value="'+j+'"'+(j === r.s ? ' selected' : '')+'>'+s+'</option>').join('')+'</select>'+
+      '<select class="ta" data-ri="'+i+'" data-k="a" aria-label="ด้าน">'+S.acts.map(x => '<option value="'+esc(x.id)+'"'+(x.id === r.a ? ' selected' : '')+'>'+esc(x.name)+'</option>').join('')+'</select>'+
+      '<input class="tt" type="time" value="'+esc(r.t)+'" data-ri="'+i+'" data-k="t" aria-label="เวลา"><input class="tm" type="number" inputmode="numeric" value="'+(+r.m||0)+'" data-ri="'+i+'" data-k="m" aria-label="นาที">'+
+      '<button class="ghost" data-a="delrow" data-i="'+i+'" aria-label="ลบแถว">✕</button></div>').join('')+
+    '<div class="row"><button data-a="addrow">+ เพิ่มแถว</button><button class="ghost" data-a="sorttpl">เรียงตามวันและเวลา</button></div>'+
+    '<p class="sub">"วันทำงาน 1–5" กับ "วันหยุด 1–2" จะจับคู่กับวันจริงตอนกด ใส่ตามแม่แบบ ซึ่งเลือกวันหยุดของสัปดาห์นั้นได้</p></div>';
+  h += '<h2>ล้างข้อมูล</h2><div class="card"><p class="sub">ลบทุกอย่างแล้วกลับไปเป็นค่าตัวอย่าง'+(P.mode === 'google' ? ' ใน Google Drive ด้วย (ไฟล์สำรองยังอยู่)' : '')+'</p><button class="ghost" data-a="reset">ล้างทั้งหมด</button></div>';
+  h += '<p class="sub" style="margin-top:24px">ไอคอนจาก Microsoft Fluent Emoji (MIT)</p>';
+  return h;
+}
+function renderSyncLine(){
+  const el = $('syncline'); if(!el) return;
+  el.textContent = syncing ? 'กำลังซิงค์…' : syncErr ? syncErr : P.lastSync ? 'ซิงค์ล่าสุด '+pad(new Date(P.lastSync).getHours())+':'+pad(new Date(P.lastSync).getMinutes()) : 'ยังไม่ได้ซิงค์';
+}
+
+/* ---------- กราฟ ---------- */
+function weeksOfYear(y){ const out = []; let m = monday(new Date(y,0,1)); if(m.getFullYear() < y) m = addDays(m,7); while(m.getFullYear() === y){ out.push(m); m = addDays(m,7); } return out; }
+function drawCharts(){
+  const cw = $('cw'), cc = $('cc'); if(!cw || !cc) return;
+  const y = statYear, weeks = weeksOfYear(y), first = ymd(new Date(y,0,1));
+  const ids = chartAct === 'all' ? S.acts.map(x => x.id) : [chartAct];
+  const data = weeks.map((m,k) => { const a = k === 0 ? first : ymd(m), b = k === weeks.length-1 ? y+'-12-31' : ymd(addDays(m,6)); return ids.map(id => doneMin(id, a, b)/60); });
+  const tgt = ids.reduce((s,id) => s + (+act(id).week||0), 0)/60, curMon = ymd(monday(new Date()));
+  { const W = cw.clientWidth || 320, H = 180, L = 28, B = 22, T = 8;
+    const mx = Math.max(tgt*1.2, ...data.map(r => r.reduce((s,v) => s+v, 0)), 1);
+    const bw = (W-L-4)/weeks.length, ys = v => H-B-(v/mx)*(H-B-T);
+    let s = '';
+    for(const v of [0, mx/2, mx]) s += '<line class="grid" x1="'+L+'" x2="'+W+'" y1="'+ys(v)+'" y2="'+ys(v)+'"/><text x="'+(L-4)+'" y="'+(ys(v)+4)+'" text-anchor="end">'+(Math.round(v*10)/10)+'</text>';
+    data.forEach((r,k) => { let acc = 0; r.forEach((v,j) => { if(v <= 0) return; const y0 = ys(acc), y1 = ys(acc+v); s += '<rect x="'+(L+k*bw+bw*.12)+'" y="'+y1+'" width="'+Math.max(bw*.76,1)+'" height="'+Math.max(y0-y1,.5)+'" fill="'+colorOk(act(ids[j]).color)+'"/>'; acc += v; }); });
+    if(tgt > 0) s += '<line class="tgt" x1="'+L+'" x2="'+W+'" y1="'+ys(tgt)+'" y2="'+ys(tgt)+'" stroke-dasharray="4 4"/><text x="'+(W-2)+'" y="'+(ys(tgt)-4)+'" text-anchor="end">เป้า '+(Math.round(tgt*10)/10)+' ชม.</text>';
+    const cur = weeks.findIndex(m => ymd(m) === curMon);
+    if(cur >= 0) s += '<rect class="cur" x="'+(L+cur*bw)+'" y="'+T+'" width="'+bw+'" height="'+(H-B-T)+'"/>';
+    for(let mo = 0; mo < 12; mo += (W < 420 ? 3 : 1)){ const k = weeks.findIndex(m => m.getMonth() === mo); if(k >= 0) s += '<text x="'+(L+k*bw)+'" y="'+(H-6)+'">'+MON[mo]+'</text>'; }
+    cw.setAttribute('viewBox','0 0 '+W+' '+H); cw.innerHTML = s; }
+  { const W = cc.clientWidth || 320, H = 200, L = 34, B = 22, T = 10;
+    const goal = ids.reduce((s,id) => s + (+act(id).goalH||0), 0), nowY = new Date().getFullYear();
+    const lastK = y === nowY ? weeks.findIndex(m => ymd(m) === curMon) : (y < nowY ? weeks.length-1 : -1);
+    const cum = []; let acc = 0; data.forEach(r => { acc += r.reduce((s,v) => s+v, 0); cum.push(acc); });
+    const mx = Math.max(goal, acc, 1), xs = k => L+(k+1)/weeks.length*(W-L-6), ys = v => H-B-(v/mx)*(H-B-T);
+    let s = '';
+    for(const v of [0, mx/2, mx]) s += '<line class="grid" x1="'+L+'" x2="'+W+'" y1="'+ys(v)+'" y2="'+ys(v)+'"/><text x="'+(L-4)+'" y="'+(ys(v)+4)+'" text-anchor="end">'+Math.round(v)+'</text>';
+    if(goal) s += '<line class="tgt" x1="'+L+'" y1="'+ys(0)+'" x2="'+xs(weeks.length-1)+'" y2="'+ys(goal)+'" stroke-dasharray="5 5"/>';
+    if(lastK >= 0){ let p = 'M'+L+' '+ys(0); for(let k = 0; k <= lastK; k++) p += ' L'+xs(k).toFixed(1)+' '+ys(cum[k]).toFixed(1);
+      s += '<path d="'+p+'" fill="none" stroke="var(--sky)" stroke-width="3" stroke-linejoin="round"/><circle cx="'+xs(lastK)+'" cy="'+ys(cum[lastK])+'" r="4" fill="var(--sky)"/><text class="lbl" x="'+Math.min(xs(lastK)+6, W-44)+'" y="'+(ys(cum[lastK])-8)+'">'+(Math.round(cum[lastK]*10)/10)+' ชม.</text>'; }
+    for(let mo = 0; mo < 12; mo += (W < 420 ? 3 : 1)){ const k = weeks.findIndex(m => m.getMonth() === mo); if(k >= 0) s += '<text x="'+xs(k-1)+'" y="'+(H-6)+'">'+MON[mo]+'</text>'; }
+    cc.setAttribute('viewBox','0 0 '+W+' '+H); cc.innerHTML = s; }
+}
+if(window.ResizeObserver){ const ro = new ResizeObserver(() => { if(tab === 'stats') drawCharts(); }); ro.observe(app); }
+
+/* ---------- render ---------- */
+function render(){
+  const tabs = $('tabs');
+  if(!P.mode){ app.innerHTML = vWelcome(); tabs.classList.add('hidden'); return; }
+  tabs.classList.remove('hidden');
+  app.innerHTML = tab === 'today' ? vToday() : tab === 'week' ? vWeek() : tab === 'stats' ? vStats() : vSet();
+  tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if(tab === 'stats') drawCharts();
+  renderSyncLine();
+}
+
+/* ---------- แก้รายการ ---------- */
+function editItem(it){
+  const isNew = !it.id;
+  sheet('<h2>'+(isNew ? 'เพิ่มรายการ' : 'แก้รายการ')+'</h2><form id="f" class="fgrid">'+
+    '<div class="full"><label for="fa">ด้าน</label><select id="fa">'+S.acts.map(x => '<option value="'+esc(x.id)+'"'+(x.id === it.a ? ' selected' : '')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'+
+    '<div><label for="fd">วันที่</label><input id="fd" type="date" value="'+esc(it.date)+'" required></div>'+
+    '<div><label for="ft">เวลา</label><input id="ft" type="time" value="'+esc(it.t||'')+'"></div>'+
+    '<div><label for="fm">นาทีที่วางแผน</label><input id="fm" type="number" inputmode="numeric" min="0" value="'+(+it.m||0)+'"></div>'+
+    '<div><label for="fs">สถานะ</label><select id="fs"><option value="plan"'+(it.st==='plan'?' selected':'')+'>วางแผนไว้</option><option value="done"'+(it.st==='done'?' selected':'')+'>ทำแล้ว</option><option value="skip"'+(it.st==='skip'?' selected':'')+'>ไม่ได้ทำ</option></select></div>'+
+    '<div class="full" id="amw"><label for="fam">นาทีที่ทำจริง</label><input id="fam" type="number" inputmode="numeric" min="0" value="'+(it.st==='done' ? (+it.am||0) : (+it.m||0))+'"></div>'+
+    '<div class="full"><label for="fn">โน้ต</label><input id="fn" value="'+esc(it.n||'')+'" placeholder="เช่น ทำบทที่ 3"></div>'+
+    '<div class="full row"><button class="pri grow" type="submit">บันทึก</button>'+(isNew ? '' : '<button type="button" class="ghost" data-a="delitem" data-id="'+esc(it.id)+'">ลบ</button>')+'<button type="button" class="ghost" data-a="close">ปิด</button></div></form>', el => {
+      const fs = el.querySelector('#fs'), amw = el.querySelector('#amw');
+      const syncV = () => amw.classList.toggle('hidden', fs.value !== 'done'); syncV(); fs.onchange = syncV;
+      el.querySelector('#f').addEventListener('submit', e => {
+        e.preventDefault();
+        const v = s => el.querySelector(s).value;
+        if(!v('#fd')) return;
+        const o = isNew ? {id:uid(), ex:!!it.ex} : S.items.find(x => x.id === it.id);
+        if(!o) return closeSheet();
+        Object.assign(o, {a:v('#fa'), date:v('#fd'), t:v('#ft'), m:Math.max(0,+v('#fm')||0), st:v('#fs'), n:v('#fn').trim()});
+        o.am = o.st === 'done' ? Math.max(0,+v('#fam')||0) : 0;
+        touch(o); if(isNew) S.items.push(o);
+        save(); closeSheet(); render(); toast('บันทึกแล้ว');
+      });
+    });
+}
+function markDone(it){
+  it.st = 'done'; it.am = +it.m || 0; touch(it); save(); render();
+  const left = S.items.filter(i => i.date === it.date && i.st === 'plan').length;
+  toast(it.date === todayS() && !left ? 'ครบทุกอย่างวันนี้แล้ว เก่งมาก' : 'บันทึก '+act(it.a).name+' '+it.am+' นาที');
+}
+
+/* ---------- ใส่ตามแม่แบบ ---------- */
+function tplSheet(){
+  const keys = Object.keys(S.tpl);
+  sheet('<h2>ใส่ตามแม่แบบ</h2><p class="sub">สัปดาห์ '+thDate(ymd(wk))+' – '+thDate(ymd(addDays(wk,6)))+'</p><form id="f">'+
+    '<label>แม่แบบ</label><div class="row" style="margin:6px 0 12px">'+keys.map((k,i) => '<label class="chip"><input type="radio" name="tp" value="'+esc(k)+'"'+(i?'':' checked')+'> '+esc(S.tpl[k].name)+'</label>').join('')+'</div>'+
+    '<label>วันหยุดของสัปดาห์นี้</label><div class="row" style="margin:6px 0 12px">'+DAYS.map((d,i) => '<label class="chip"><input type="checkbox" name="off" value="'+i+'"'+(S.off.includes(i)?' checked':'')+'> '+DS[i]+'</label>').join('')+'</div>'+
+    '<label class="row" style="color:var(--ink)"><input type="checkbox" id="clr" checked> ลบรายการที่ยังไม่ได้ทำในสัปดาห์นี้ก่อน</label>'+
+    '<div class="row" style="margin-top:14px"><button class="pri grow" type="submit">ใส่ตาราง</button><button type="button" class="ghost" data-a="close">ปิด</button></div></form>', el => {
+      el.querySelector('#f').addEventListener('submit', e => {
+        e.preventDefault();
+        const k = el.querySelector('input[name=tp]:checked')?.value; if(!S.tpl[k]) return;
+        const off = [...el.querySelectorAll('input[name=off]:checked')].map(x => +x.value);
+        const work = [0,1,2,3,4,5,6].filter(i => !off.includes(i));
+        keepUndo(); S.off = off;
+        const a = ymd(wk), b = ymd(addDays(wk,6));
+        if(el.querySelector('#clr').checked) dropWhere(i => i.date >= a && i.date <= b && i.st === 'plan');
+        let n = 0;
+        for(const r of S.tpl[k].rows){
+          const day = r.s < 5 ? work[r.s] : off[r.s-5];
+          if(day === undefined) continue;
+          S.items.push(touch({id:uid(), a:r.a, date:ymd(addDays(wk,day)), t:r.t, m:+r.m||0, n:r.n||'', st:'plan', am:0})); n++;
+        }
+        save(); closeSheet(); tab = 'week'; render(); toast('ใส่ '+n+' รายการแล้ว', true);
+      });
+    });
+}
+
+/* ---------- ปฏิทิน (.ics) ---------- */
+function icsText(items){
+  const z = d => d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+'00Z';
+  const tx = s => String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//plan//TH','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  const now = z(new Date());
+  for(const i of items){
+    const [h,mi] = (i.t || '09:00').split(':').map(Number), d0 = parse(i.date); d0.setHours(h||0, mi||0, 0, 0);
+    const d1 = new Date(d0.getTime() + Math.max(5, +i.m||0)*60000), a = act(i.a);
+    L.push('BEGIN:VEVENT','UID:'+i.id+'@plan','DTSTAMP:'+now,'DTSTART:'+z(d0),'DTEND:'+z(d1),'SUMMARY:'+tx(a.name+' '+i.m+' นาที'));
+    if(i.n) L.push('DESCRIPTION:'+tx(i.n));
+    L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+tx(a.name),'TRIGGER:-PT'+(+S.alarm||0)+'M','END:VALARM','END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.map(fold).join('\r\n')+'\r\n';
+}
+function fold(line){
+  const enc = new TextEncoder(); if(enc.encode(line).length <= 74) return line;
+  const out = []; let cur = '', n = 0;
+  for(const ch of line){ const b = enc.encode(ch).length; if(n + b > 73){ out.push(cur); cur = ' '; n = 1; } cur += ch; n += b; }
+  out.push(cur); return out.join('\r\n');
+}
+function download(blob, name){
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+async function deliver(blob, name, preferShare){
+  try {
+    const file = new File([blob], name, {type:blob.type});
+    if(navigator.canShare?.({files:[file]}) && (preferShare || /iPhone|iPad|Android/i.test(navigator.userAgent))){ await navigator.share({files:[file], title:name}); return 'shared'; }
+  } catch(e){ if(e?.name === 'AbortError') return 'cancel'; }
+  try { download(blob, name); return 'download'; } catch(e){ return 'fail'; }
+}
+function icsItems(){ const t = todayS(); return inWeek(wk).filter(i => i.st === 'plan' && i.date >= t); }
+function icsSheet(){
+  const n = icsItems().length;
+  sheet('<h2>ส่งเข้าปฏิทิน iPhone</h2><p>สัปดาห์ '+thDate(ymd(wk))+' – '+thDate(ymd(addDays(wk,6)))+' มี <b>'+n+'</b> รายการที่ยังไม่ถึงเวลา จะเตือนก่อน '+(+S.alarm||0)+' นาที</p>'+
+    '<div class="row" style="margin:12px 0"><button class="pri" data-a="icsshare"'+(n?'':' disabled')+'>แชร์ไฟล์ปฏิทิน</button><button data-a="icsdl"'+(n?'':' disabled')+'>ดาวน์โหลดไฟล์</button><button class="ghost" data-a="close">ปิด</button></div>'+
+    '<p class="sub" id="icsmsg"></p>'+
+    '<h3>ทำสัปดาห์ละครั้ง</h3><ol class="steps"><li>กด แชร์ไฟล์ปฏิทิน แล้วเลือก Mail</li><li>ส่งอีเมลถึงตัวเอง</li><li>เปิดอีเมลในแอป Mail แล้วแตะไฟล์ที่แนบมา</li><li>กด เพิ่มทั้งหมด (Add All)</li></ol>'+
+    '<p class="sub">หลังจากนั้นปฏิทินจะเตือนเองแม้ไม่ได้เปิดแอป ถ้าเปลี่ยนเวลาแล้วส่งซ้ำ ให้ลบนัดเก่าในปฏิทินก่อนเพื่อไม่ให้ซ้ำ</p>');
+}
+async function doIcs(how){
+  const items = icsItems(), msg = $('icsmsg'), name = 'plan-'+ymd(wk)+'.ics';
+  const blob = new Blob([icsText(items)], {type:'text/calendar'});
+  let r; if(how === 'share') r = await deliver(blob, name, true); else { try { download(blob, name); r = 'download'; } catch(e){ r = 'fail'; } }
+  if(msg) msg.textContent = r === 'shared' ? 'ส่งไฟล์แล้ว ทำตามขั้นตอนด้านล่างต่อ' : r === 'download' ? 'ถ้าไม่มีอะไรเกิดขึ้น ให้ใช้ แชร์ไฟล์ปฏิทิน แทน' : r === 'cancel' ? 'ยกเลิกแล้ว' : 'หน้านี้ส่งไฟล์ไม่ได้';
+}
+
+/* ---------- ไฟล์สำรอง / นำเข้า ---------- */
+const backupText = () => JSON.stringify({app:APPKEY, v:2, at:new Date().toISOString(), data:S});
+function importSheet(){
+  sheet('<h2>นำเข้าไฟล์</h2><p class="sub">ใช้กับไฟล์แผนของคุณ หรือไฟล์สำรองจากแอปนี้ ข้อมูลตอนนี้จะถูกแทนที่'+(P.mode === 'google' ? ' (แอปจะสำรองลง Drive ไว้ก่อน)' : '')+'</p>'+
+    '<label for="ifile">เลือกไฟล์ (.json)</label><input id="ifile" type="file" accept=".json,application/json,text/plain">'+
+    '<label for="itext" style="margin-top:12px">หรือวางข้อความ</label><textarea id="itext"></textarea>'+
+    '<p class="sub" id="imsg"></p><div class="row" style="margin-top:10px"><button class="pri grow" data-a="doimport">นำเข้า</button><button class="ghost" data-a="close">ปิด</button></div>');
+}
+async function doImport(){
+  const f = $('ifile').files[0], msg = $('imsg');
+  let txt = $('itext').value.trim();
+  if(f) txt = await f.text();
+  let d;
+  try { const o = JSON.parse(txt); d = o.data || o; if(!d || !Array.isArray(d.acts)) throw 0; }
+  catch(e){ msg.textContent = 'อ่านไฟล์ไม่ได้ ตรวจว่าเป็นไฟล์จากแอปนี้'; return; }
+  if(P.mode === 'google' && auth.token()){ try { await makeBackup('pre'); } catch(e){} }
+  replaceAll(d); closeSheet(); toast('นำเข้าแล้ว: '+S.acts.length+' ด้าน '+S.items.length+' รายการ');
+}
+
+/* ---------- ส่งออก Excel / PDF (ตัวเขียน xlsx จากเว็บรายรับรายจ่าย) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ let c = 0xFFFFFFFF; for(let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(files){
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for(const [name, text] of files){
+    const nb = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)];
+    parts.push(new Uint8Array(head), nb, data);
+    cd.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += head.length + nb.length + data.length;
+  }
+  const cdLen = cd.reduce((a, x) => a + x.length, 0);
+  return new Blob([...parts, ...cd, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdLen), ...u32(off), ...u16(0)])], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xe = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const colName = i => { let n = ''; i++; while(i){ const m = (i - 1) % 26; n = String.fromCharCode(65 + m) + n; i = Math.floor((i - 1) / 26); } return n; };
+function xlsx(sheets){
+  const sheetXml = sh => {
+    const rows = sh.rows.map((row, ri) => '<row r="'+(ri + 1)+'">'+row.map((c, ci) => {
+      if(c == null || c === '') return '';
+      const o = typeof c === 'object' ? c : {v:c}, ref = colName(ci) + (ri + 1);
+      if(typeof o.v === 'number') return '<c r="'+ref+'" s="'+(o.b ? 3 : 2)+'"><v>'+o.v+'</v></c>';
+      return '<c r="'+ref+'" t="inlineStr" s="'+(o.b ? 1 : 0)+'"><is><t xml:space="preserve">'+xe(o.v)+'</t></is></c>';
+    }).join('')+'</row>').join('');
+    const cols = sh.cols ? '<cols>'+sh.cols.map((w, i) => '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>' : '';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+cols+'<sheetData>'+rows+'</sheetData></worksheet>';
+  };
+  const NS = 'http://schemas.openxmlformats.org/', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const files = [
+    ['[Content_Types].xml', X+'<Types xmlns="'+NS+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((_, i) => '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'],
+    ['_rels/.rels', X+'<Relationships xmlns="'+NS+'package/2006/relationships"><Relationship Id="rId1" Type="'+NS+'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', X+'<workbook xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+NS+'officeDocument/2006/relationships"><sheets>'+sheets.map((sh, i) => '<sheet name="'+xe(sh.name.slice(0, 31))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', X+'<Relationships xmlns="'+NS+'package/2006/relationships">'+sheets.map((_, i) => '<Relationship Id="rId'+(i+1)+'" Type="'+NS+'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+NS+'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', X+'<styleSheet xmlns="'+NS+'spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Tahoma"/></font><font><b/><sz val="11"/><name val="Tahoma"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+    ...sheets.map((sh, i) => ['xl/worksheets/sheet'+(i+1)+'.xml', sheetXml(sh)])
+  ];
+  return zip(files);
+}
+const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+function periodOf(kind, form){
+  const f = form.elements, y = +f.year.value;
+  if(kind === 'week'){ const m = monday(parse(f.day.value || todayS())); return {from:ymd(m), to:ymd(addDays(m,6)), label:'สัปดาห์ '+thDate(ymd(m))+' – '+thDate(ymd(addDays(m,6)))+' '+(addDays(m,6).getFullYear()+543), key:'week-'+ymd(m)}; }
+  if(kind === 'month'){ const [yy, mm] = (f.month.value || todayS().slice(0,7)).split('-').map(Number); return {from:yy+'-'+pad(mm)+'-01', to:yy+'-'+pad(mm)+'-'+pad(daysIn(yy, mm-1)), label:MON[mm-1]+' '+(yy+543), key:yy+'-'+pad(mm)}; }
+  if(kind === 'quarter'){ const qq = +f.quarter.value, m1 = (qq-1)*3+1; return {from:y+'-'+pad(m1)+'-01', to:y+'-'+pad(m1+2)+'-'+pad(daysIn(y, m1+1)), label:'ไตรมาส '+qq+'/'+(y+543), key:y+'-Q'+qq, q:qq, y}; }
+  if(kind === 'year') return {from:y+'-01-01', to:y+'-12-31', label:'ปี '+(y+543), key:String(y), y};
+  const a = f.from.value || todayS(), b = f.to.value || todayS(); const [from, to] = a <= b ? [a, b] : [b, a];
+  return {from, to, label:thDate(from)+' – '+thDate(to), key:from+'_'+to};
+}
+function buildReport(pr){
+  const days = Math.round((parse(pr.to) - parse(pr.from))/864e5) + 1;
+  const rows = S.acts.map(x => {
+    const its = S.items.filter(i => i.a === x.id && i.date >= pr.from && i.date <= pr.to);
+    const done = its.filter(i => i.st === 'done'), m = done.reduce((s,i) => s + (+i.am||0), 0);
+    const ad = adherence(x.id, pr.from, pr.to), goal = (+x.goalH||0) * days / 365;
+    return {x, planned:its.filter(i => !i.ex).length, done:done.length, skip:its.filter(i => i.st === 'skip').length, hours:Math.round(m/6)/10, goal:Math.round(goal*10)/10, pct:goal ? Math.round(m/60/goal*100) : 0, adh:ad.pct};
+  });
+  const log = inRange(pr.from, pr.to);
+  const ms = S.ms.filter(o => (!pr.y || (+o.y||pr.y) === pr.y) && (!pr.q || o.q === pr.q));
+  return {pr, rows, log, ms, tot:rows.reduce((s,r) => s + r.hours, 0)};
+}
+const ST_TH = {plan:'วางแผนไว้', done:'ทำแล้ว', skip:'ไม่ได้ทำ'};
+function excelFor(R){
+  const B = v => ({v, b:true});
+  const sum = [[B('สรุปความคืบหน้า')], [R.pr.label], ['ส่งออกเมื่อ '+stamp()], [], [B('ชั่วโมงรวม'), R.tot], [],
+    ['ด้าน','ชั่วโมงที่ทำ','เป้าช่วงนี้ (ชม.)','% ของเป้า','ครั้งที่ทำ','ครั้งที่วางแผน','ไม่ได้ทำ','% ทำตามแผน'].map(B),
+    ...R.rows.map(r => [r.x.name, r.hours, r.goal, r.pct, r.done, r.planned, r.skip, r.adh ?? ''])];
+  const sheets = [{name:'สรุป', cols:[24,14,16,12,12,14,10,14], rows:sum},
+    {name:'บันทึก', cols:[12,8,18,14,14,12,30], rows:[['วันที่','เวลา','ด้าน','นาทีที่วางแผน','นาทีที่ทำจริง','สถานะ','โน้ต'].map(B), ...R.log.map(i => [i.date, i.t||'', act(i.a).name, +i.m||0, i.st === 'done' ? +i.am||0 : 0, ST_TH[i.st]||'', i.n||''])]}];
+  if(R.ms.length) sheets.push({name:'เป้ารายไตรมาส', cols:[18,8,50,10], rows:[['ด้าน','ไตรมาส','เป้า','สำเร็จ'].map(B), ...R.ms.sort((a,b) => a.q-b.q).map(o => [act(o.a).name, 'Q'+o.q, o.t, o.d ? 'ใช่' : ''])]});
+  return xlsx(sheets);
+}
+function printReport(R){
+  const tb = (head, rows, nc) => '<table><thead><tr>'+head.map(x => '<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r => '<tr>'+r.map((c,i) => '<td'+(nc.includes(i) ? ' class="n"' : '')+'>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  let h = '<h1>สรุปความคืบหน้า</h1><p>'+esc(R.pr.label)+' · ส่งออกเมื่อ '+esc(stamp())+' · ชั่วโมงรวม '+esc(Math.round(R.tot*10)/10)+'</p><h2>แต่ละด้าน</h2>'+
+    R.rows.map(r => '<div class="rb"><span>'+esc(r.x.name)+'</span><span class="rt"><span style="width:'+clamp(r.pct,0,100)+'%;background:'+colorOk(r.x.color)+'"></span></span><b>'+esc(r.pct)+'%</b></div>').join('')+
+    tb(['ด้าน','ชั่วโมง','เป้า (ชม.)','ครั้งที่ทำ','วางแผน','% ทำตามแผน'], R.rows.map(r => [r.x.name, r.hours, r.goal, r.done, r.planned, r.adh === null ? '–' : r.adh+'%']), [1,2,3,4,5]);
+  if(R.ms.length) h += '<h2>เป้ารายไตรมาส</h2>'+tb(['ด้าน','ไตรมาส','เป้า','สำเร็จ'], R.ms.map(o => [act(o.a).name, 'Q'+o.q, o.t, o.d ? '✓' : '']), []);
+  h += '<h2>บันทึก ('+R.log.length+')</h2>'+tb(['วันที่','เวลา','ด้าน','วางแผน','ทำจริง','สถานะ','โน้ต'], R.log.map(i => [i.date, i.t||'', act(i.a).name, (+i.m||0)+' นาที', i.st === 'done' ? (+i.am||0)+' นาที' : '', ST_TH[i.st]||'', i.n||'']), []);
+  $('report').innerHTML = h;
+  const old = document.title; document.title = 'plan-'+R.pr.key;
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); document.title = old; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => { try { window.print(); } catch(e){ toast('เครื่องนี้สั่งพิมพ์ไม่ได้'); done(); } }, 60);
+}
+function exportSheet(){
+  const y = new Date() < new Date(2027,0,1) ? 2027 : new Date().getFullYear(), qq = Math.floor(new Date().getMonth()/3)+1;
+  sheet('<h2>ส่งออก Excel / PDF</h2><form id="f" class="fgrid">'+
+    '<div class="full"><label for="xk">ช่วงเวลา</label><select id="xk" name="kind"><option value="week">รายสัปดาห์</option><option value="month">รายเดือน</option><option value="quarter">รายไตรมาส</option><option value="year" selected>รายปี</option><option value="custom">เลือกช่วงเอง</option></select></div>'+
+    '<div class="full" data-k="week"><label>วันใดก็ได้ในสัปดาห์</label><input type="date" name="day" value="'+todayS()+'"></div>'+
+    '<div class="full" data-k="month"><label>เดือน</label><input type="month" name="month" value="'+todayS().slice(0,7)+'"></div>'+
+    '<div data-k="yq"><label>ปี</label><select name="year">'+[y-1,y,y+1].map(v => '<option value="'+v+'"'+(v === y ? ' selected' : '')+'>'+(v+543)+'</option>').join('')+'</select></div>'+
+    '<div data-k="q"><label>ไตรมาส</label><select name="quarter">'+[1,2,3,4].map(v => '<option value="'+v+'"'+(v === qq ? ' selected' : '')+'>Q'+v+'</option>').join('')+'</select></div>'+
+    '<div data-k="custom"><label>ตั้งแต่</label><input type="date" name="from" value="'+y+'-01-01"></div><div data-k="custom"><label>ถึง</label><input type="date" name="to" value="'+todayS()+'"></div>'+
+    '<p class="full sub">Excel ได้ไฟล์ .xlsx (บนมือถือจะขึ้นเมนูแชร์ให้บันทึก) ส่วน PDF จะเปิดหน้าพิมพ์ ให้เลือกบันทึกเป็น PDF บน iPhone กดแชร์ในหน้าพิมพ์แล้วบันทึกลงไฟล์</p>'+
+    '<div class="full row"><button type="button" class="pri grow" data-a="xxlsx">Excel</button><button type="button" class="grow" data-a="xpdf">PDF</button><button type="button" class="ghost" data-a="close">ปิด</button></div></form>', el => {
+      const f = el.querySelector('#f'), kind = f.elements.kind, sync = () => { const k = kind.value;
+        f.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('hidden', !(x.dataset.k === k || (x.dataset.k === 'yq' && (k === 'quarter' || k === 'year')) || (x.dataset.k === 'q' && k === 'quarter')))); };
+      kind.onchange = sync; sync();
+    });
+}
+async function doExport(kind){
+  const f = $('f'); if(!f) return;
+  const R = buildReport(periodOf(f.elements.kind.value, f));
+  if(kind === 'xlsx'){ const r = await deliver(excelFor(R), 'plan-'+R.pr.key+'.xlsx'); if(r === 'fail') toast('ส่งไฟล์ไม่ได้ในหน้านี้'); }
+  else { closeSheet(); printReport(R); }
+}
+
+/* ---------- เป้ารายไตรมาส ---------- */
+function msSheet(aid){
+  const y = statYear, list = S.ms.filter(o => o.a === aid && (+o.y||y) === y).sort((a,b) => a.q-b.q);
+  sheet('<h2>เป้ารายไตรมาส: '+esc(act(aid).name)+' ปี '+(y+543)+'</h2>'+
+    (list.length ? list.map(o => '<div class="srow"><span class="grow"><b>Q'+o.q+'</b> '+esc(o.t)+'</span><button class="ghost sm" data-a="msdel" data-id="'+esc(o.id)+'" data-aid="'+esc(aid)+'">ลบ</button></div>').join('') : '<p class="empty">ยังไม่มี</p>')+
+    '<form id="mf" class="fgrid" style="margin-top:12px"><div><label for="mq">ไตรมาส</label><select id="mq">'+[1,2,3,4].map(v => '<option value="'+v+'">Q'+v+'</option>').join('')+'</select></div><div class="full"><label for="mt">เป้า</label><input id="mt" required placeholder="เช่น อ่านจบ 3 เล่ม"></div>'+
+    '<div class="full row"><button class="pri grow" type="submit">เพิ่ม</button><button type="button" class="ghost" data-a="close">ปิด</button></div></form>', el => {
+      el.querySelector('#mf').addEventListener('submit', e => {
+        e.preventDefault(); const t = el.querySelector('#mt').value.trim(); if(!t) return;
+        S.ms.push(touch({id:'m'+uid(), a:aid, q:+el.querySelector('#mq').value, t, d:false, y})); save(); render(); msSheet(aid);
+      });
+    });
+}
+function iconSheet(i){
+  sheet('<h2>เลือกไอคอน</h2><div class="pets">'+ICONS.map(n => '<label><input type="radio" name="ic" value="'+n+'"'+(S.acts[i]?.icon === n ? ' checked' : '')+' data-a="iconset" data-i="'+i+'">'+feImg(n)+'</label>').join('')+'</div><button class="ghost wide" data-a="close" style="margin-top:12px">ปิด</button>');
+}
+
+/* ---------- ผู้ช่วย AI (Gemini, ใช้ key ของผู้ใช้) ---------- */
+const gemCfg = () => { try { return JSON.parse(localStorage.getItem('plan-gemini') || 'null'); } catch(e){ return null; } };
+const GEM_BUSY = st => [429,500,503,504].includes(st);
+async function geminiOnce(cfg, model, text){
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent', {method:'POST',
+    headers:{'Content-Type':'application/json', 'x-goog-api-key':cfg.key},
+    body:JSON.stringify({systemInstruction:{parts:[{text:'คุณเป็นโค้ชส่วนตัวที่เป็นมิตร ตอบเป็นภาษาไทยสั้น ๆ ไม่เกิน 8 บรรทัด ใช้ข้อความธรรมดา ไม่ใช้ markdown อ้างตัวเลขจากข้อมูลที่ให้เท่านั้น แนะนำสิ่งที่ทำได้จริงในสัปดาห์หน้า และให้กำลังใจโดยไม่ตำหนิ'}]},
+      contents:[{role:'user', parts:[{text}]}], generationConfig:{temperature:0.6}})});
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok){ const e = new Error('HTTP '+r.status+' '+(j.error?.message||'')); e.status = r.status; throw e; }
+  return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').replace(/\*\*|^#+\s*/gm, '').trim();
+}
+async function geminiCall(cfg, text, onWait){
+  const models = [...new Set([cfg.model || 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-latest'])];
+  let last;
+  for(const [k, m] of models.entries()){
+    try { return await geminiOnce(cfg, m, text); }
+    catch(e){ last = e; if(!GEM_BUSY(e.status) && e.status !== 404) throw e; onWait?.(k ? 'Gemini คนใช้เยอะ กำลังลองรุ่นอื่น…' : 'Gemini คนใช้เยอะ กำลังลองใหม่…'); await sleep(1200); }
+  }
+  throw last;
+}
+function aiSummary(){
+  const t = todayS(), y = +t.slice(0,4), mon = monday(new Date()), a = y+'-01-01', b = y+'-12-31';
+  const weeks = [0,1,2,3].map(k => addDays(mon, -7*k));
+  return {วันนี้:t, ด้าน:S.acts.map(x => ({ชื่อ:x.name, เป้านาทีต่อสัปดาห์:x.week, เป้าชั่วโมงทั้งปี:x.goalH, ชั่วโมงทั้งปีที่ทำแล้ว:Math.round(doneMin(x.id,a,b)/6)/10,
+    นาทีที่ทำ_4สัปดาห์ล่าสุด:weeks.map(m => doneMin(x.id, ymd(m), ymd(addDays(m,6)))), เปอร์เซ็นต์ทำตามแผนทั้งปี:adherence(x.id,a,b).pct,
+    เป้ารายไตรมาส:S.ms.filter(o => o.a === x.id && (+o.y||y) === y).map(o => 'Q'+o.q+' '+o.t+(o.d ? ' (สำเร็จ)' : ''))})),
+    ทำต่อเนื่องกี่วัน:streak(), เหลือที่วางแผนไว้สัปดาห์นี้:inWeek(mon).filter(i => i.st === 'plan').length};
+}
+function aiCard(){
+  if(!gemCfg()?.key) return '<div class="ai row">'+feImg('robot',' style="width:40px;height:40px"')+'<span class="grow sub">ผู้ช่วย AI ช่วยสรุปสัปดาห์และแนะนำการปรับแผนได้ ตั้งค่า Gemini (ฟรี ใช้ key ของคุณเอง) ในหน้า ตั้งค่า</span></div>';
+  return '<div class="ai"><div class="row">'+feImg('robot',' style="width:40px;height:40px"')+'<b class="grow">ผู้ช่วย AI</b></div><div class="row" style="margin-top:8px">'+
+    [['สรุปสัปดาห์นี้ให้หน่อย','สรุปสัปดาห์นี้'],['ควรปรับแผนสัปดาห์หน้ายังไง','ควรปรับแผนยังไง'],['ให้กำลังใจหน่อย','ให้กำลังใจ']].map(([q,l]) => '<button class="chip" data-a="ask" data-q="'+esc(q)+'">'+esc(l)+'</button>').join('')+
+    '</div><div class="row" style="margin-top:8px"><input id="askin" class="grow" style="width:auto" placeholder="ถามอะไรก็ได้เกี่ยวกับแผน"><button data-a="ask">ถาม</button></div><div class="ans" id="askout"></div></div>';
+}
+async function ask(qText){
+  const cfg = gemCfg(), out = $('askout'); if(!cfg?.key || !out) return;
+  const qq = (qText || $('askin')?.value || '').trim(); if(!qq) return;
+  out.textContent = 'กำลังคิด…';
+  try { out.textContent = await geminiCall(cfg, 'ข้อมูลแผนของฉัน (JSON):\n'+JSON.stringify(aiSummary())+'\n\nคำถาม: '+qq, w => { out.textContent = w; }) || 'ไม่มีคำตอบ'; }
+  catch(e){ out.textContent = GEM_BUSY(e.status) ? 'ตอนนี้ Gemini มีคนใช้เยอะ ลองใหม่อีกสักครู่' : e.status === 400 || e.status === 403 ? 'API key ใช้ไม่ได้ ตรวจในหน้า ตั้งค่า' : 'ถามไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; }
+}
+
+/* ---------- เหตุการณ์ ---------- */
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if(!b) return; tab = b.dataset.tab; render(); try { scrollTo(0,0); } catch(x){} });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if(!b) return;
+  const a = b.dataset.a, id = b.dataset.id, it = id ? S.items.find(x => x.id === id) : null;
+  switch(a){
+    case 'google': startGoogle(); break;
+    case 'gogoogle': sessionStorage.setItem('loginNoted','1'); closeSheet(); startGoogle(); break;
+    case 'relogin': P.mode = 'google'; savePrefs(); auth.login(false); break;
+    case 'local': P.mode = 'local'; savePrefs(); render(); break;
+    case 'signout': if(b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'กดอีกครั้งเพื่อออก'; break; } signOut(); break;
+    case 'syncnow': sync(); break;
+    case 'done': if(it) markDone(it); break;
+    case 'skip': if(it){ it.st = 'skip'; it.am = 0; touch(it); save(); render(); } break;
+    case 'replan': if(it){ it.st = 'plan'; it.am = 0; touch(it); save(); render(); } break;
+    case 'edit': if(it) editItem(it); break;
+    case 'new': editItem({a:S.acts[0]?.id, date:b.dataset.date || todayS(), t:nowHM(), m:30, st:tab === 'today' ? 'done' : 'plan', ex:tab === 'today'}); break;
+    case 'delitem': keepUndo(); dropWhere(x => x.id === id); save(); closeSheet(); render(); toast('ลบแล้ว', true); break;
+    case 'close': closeSheet(); break;
+    case 'undo': doUndo(); break;
+    case 'wprev': wk = addDays(wk,-7); render(); break;
+    case 'wnext': wk = addDays(wk,7); render(); break;
+    case 'wnow': wk = monday(new Date()); render(); break;
+    case 'tplsheet': if(tab === 'today') wk = monday(new Date()); tplSheet(); break;
+    case 'copyprev': {
+      const prev = inWeek(addDays(wk,-7)).filter(i => !i.ex);
+      if(!prev.length){ toast('สัปดาห์ก่อนไม่มีรายการ'); break; }
+      keepUndo(); const a0 = ymd(wk), b0 = ymd(addDays(wk,6));
+      dropWhere(i => i.date >= a0 && i.date <= b0 && i.st === 'plan');
+      for(const p of prev) S.items.push(touch({id:uid(), a:p.a, date:ymd(addDays(parse(p.date),7)), t:p.t, m:p.m, n:p.n, st:'plan', am:0}));
+      save(); render(); toast('คัดลอก '+prev.length+' รายการแล้ว', true); break; }
+    case 'minday': {
+      const ds = b.dataset.date; keepUndo(); const seen = new Set();
+      for(const i of S.items) if(i.date === ds && i.st === 'plan' && act(i.a).min > 0 && !seen.has(i.a)){ seen.add(i.a); i.m = act(i.a).min; i.n = 'ขั้นต่ำวันหนัก'; i.keep = 1; touch(i); }
+      dropWhere(i => i.date === ds && i.st === 'plan' && !i.keep);
+      S.items.forEach(i => delete i.keep);
+      for(const x of S.acts) if(x.min > 0 && !seen.has(x.id)) S.items.push(touch({id:uid(), a:x.id, date:ds, t:'12:00', m:x.min, n:'ขั้นต่ำวันหนัก', st:'plan', am:0}));
+      save(); render(); toast('เหลือแค่ขั้นต่ำแล้ว', true); break; }
+    case 'icssheet': icsSheet(); break;
+    case 'icsshare': doIcs('share'); break;
+    case 'icsdl': doIcs('dl'); break;
+    case 'yprev': statYear--; render(); break;
+    case 'ynext': statYear++; render(); break;
+    case 'chart': chartAct = id; render(); break;
+    case 'ms': { const o = S.ms.find(x => x.id === id); if(o){ o.d = b.checked; touch(o); save(); render(); } break; }
+    case 'msedit': msSheet(id); break;
+    case 'msdel': { const now = Date.now(); S.ms = S.ms.filter(o => { if(o.id === id){ S.del[o.id] = now; return false; } return true; }); save(); render(); msSheet(b.dataset.aid); break; }
+    case 'export': exportSheet(); break;
+    case 'xxlsx': doExport('xlsx'); break;
+    case 'xpdf': doExport('pdf'); break;
+    case 'backupnow': backupNow(); break;
+    case 'restoresheet': restoreSheet(); break;
+    case 'restore': doRestore(id, b); break;
+    case 'bshare': { const r = await deliver(new Blob([backupText()], {type:'application/json'}), 'plan-backup-'+todayS()+'.json'); if(r === 'shared' || r === 'download'){ P.lastExport = Date.now(); savePrefs(); toast('ส่งออกไฟล์สำรองแล้ว'); } else if(r === 'fail') toast('ส่งไฟล์ไม่ได้ในหน้านี้'); break; }
+    case 'bimport': importSheet(); break;
+    case 'doimport': doImport(); break;
+    case 'settpl': setTpl = b.dataset.k; render(); break;
+    case 'addtpl': { const k = 't'+uid(); S.tpl[k] = {name:'แม่แบบใหม่', rows:[]}; setTpl = k; cfgTouch(); save(); render(); break; }
+    case 'deltpl': if(b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'ยืนยันลบ'; break; } delete S.tpl[setTpl]; setTpl = null; cfgTouch(); save(); render(); break;
+    case 'addrow': S.tpl[setTpl].rows.push(R(0,'19:00',30,S.acts[0]?.id||'')); cfgTouch(); save(); render(); break;
+    case 'delrow': S.tpl[setTpl].rows.splice(+b.dataset.i,1); cfgTouch(); save(); render(); break;
+    case 'sorttpl': S.tpl[setTpl].rows.sort((p,q2) => p.s-q2.s || String(p.t).localeCompare(q2.t)); cfgTouch(); save(); render(); break;
+    case 'addact': S.acts.push({id:'a'+uid(), name:'ด้านใหม่', icon:'glowing-star', color:'#3a8ee6', week:60, goalH:50, goalN:0, min:0}); cfgTouch(); save(); render(); break;
+    case 'delact': { const x = S.acts[+b.dataset.i]; if(!x) break; if(b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'ยืนยันลบ'; break; } S.acts.splice(+b.dataset.i,1); cfgTouch(); save(); render(); break; }
+    case 'iconpick': iconSheet(+b.dataset.i); break;
+    case 'iconset': { const x = S.acts[+b.dataset.i]; if(x && FE.has(b.value)){ x.icon = b.value; cfgTouch(); save(); closeSheet(); render(); } break; }
+    case 'reset': if(b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; b.classList.add('pri'); break; } replaceAll(fresh()); toast('ล้างข้อมูลแล้ว'); break;
+    case 'gsave': { const key = $('gkey').value.trim(); if(key) localStorage.setItem('plan-gemini', JSON.stringify({key, model:$('gmodel').value.trim() || 'gemini-flash-latest'})); else localStorage.removeItem('plan-gemini'); toast('บันทึกแล้ว'); render(); break; }
+    case 'gclear': localStorage.removeItem('plan-gemini'); toast('เลิกใช้ Gemini แล้ว'); render(); break;
+    case 'gtest': { const m = $('gmsg'); m.textContent = 'กำลังทดสอบ…'; try { await geminiCall({key:$('gkey').value.trim(), model:$('gmodel').value.trim()}, 'ตอบคำว่า พร้อม คำเดียว'); m.textContent = '✓ ใช้ได้'; } catch(x){ m.textContent = 'ใช้ไม่ได้: '+(x.status || 'เชื่อมต่อไม่ได้'); } break; }
+    case 'ask': ask(b.dataset.q); break;
+  }
+});
+document.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.id === 'askin'){ e.preventDefault(); ask(); } if(e.key === 'Escape') closeSheet(); });
+document.addEventListener('change', e => {
+  const el = e.target;
+  if(el.id === 'themeSel'){ const v = el.value; try { v ? localStorage.setItem('theme', v) : localStorage.removeItem('theme'); } catch(x){} if(v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; return; }
+  if(el.name === 'pet' && FE.has(el.value)){ S.pet = el.value; cfgTouch(); save(); return; }
+  if(el.dataset.f === 'alarm'){ S.alarm = clamp(+el.value||0, 0, 240); cfgTouch(); save(); return; }
+  if(el.dataset.ai !== undefined){ const x = S.acts[+el.dataset.ai], k = el.dataset.k; if(!x) return; x[k] = ['week','goalH','goalN','min'].includes(k) ? Math.max(0,+el.value||0) : k === 'color' ? colorOk(el.value) : el.value; cfgTouch(); save(); return; }
+  if(el.dataset.ri !== undefined){ const r = S.tpl[setTpl]?.rows[+el.dataset.ri], k = el.dataset.k; if(!r) return; r[k] = (k === 's' || k === 'm') ? +el.value||0 : el.value; cfgTouch(); save(); return; }
+  if(el.dataset.tk === 'name' && S.tpl[setTpl]){ S.tpl[setTpl].name = el.value; cfgTouch(); save(); }
+});
+addEventListener('online', () => scheduleSync(500));
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ if(!document.querySelector('.sheet-bg') && !document.activeElement?.matches?.('input,textarea,select')) render(); scheduleSync(300); } });
+
+/* ---------- เริ่ม ---------- */
+function start(){
+  load();
+  const r = auth.consumeRedirect();
+  if(r?.ok){ P.mode = 'google'; savePrefs(); needLogin = false; }
+  else if(r?.error){
+    if(/interaction_required|login_required|consent_required|account_selection_required/.test(r.error)) needLogin = true;
+    else setTimeout(() => toast(r.error === 'access_denied' ? 'ยกเลิกการเข้าสู่ระบบ' : r.error === 'scope' ? 'ต้องอนุญาตสิทธิ์ไฟล์ของแอปใน Google Drive' : 'เข้าสู่ระบบไม่สำเร็จ'), 300);
+  }
+  // token อยู่ได้ราว 1 ชม. ตอนเปิดแอปลองต่ออายุแบบไม่ต้องกด ครั้งเดียวต่อการเปิด
+  if(!r && P.mode === 'google' && !auth.token() && navigator.onLine && CFG.GOOGLE_CLIENT_ID && !inFrame && !sessionStorage.getItem('silentTried')){
+    sessionStorage.setItem('silentTried','1'); auth.login(true); return;
+  }
+  render();
+  try { navigator.storage?.persist?.(); } catch(e){}
+  if(P.mode === 'google') scheduleSync(200);
+  if('serviceWorker' in navigator && location.protocol === 'https:' && !inFrame){
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg => { document.addEventListener('visibilitychange', () => { if(!document.hidden) reg.update().catch(() => {}); }); }).catch(() => {});
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if(had && !reloading && !document.querySelector('.sheet-bg')){ reloading = true; location.reload(); } });
+  }
+}
+window.__plan = {get S(){ return S; }, get P(){ return P; }, merge, sync, icsText, buildReport, excelFor, periodOf};
+start();
+})();
