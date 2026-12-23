@@ -1,17 +1,19 @@
 // เก็บไฟล์ของแอปไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
 // เมื่อแก้ไฟล์ของแอป ให้เปลี่ยนเลขเวอร์ชันตรงนี้ แอปจะโหลดของใหม่เอง
-const CACHE = 'levelup-v12';
+const CACHE = 'levelup-v13';
 const CAL = 'levelup-cal'; // ไฟล์ปฏิทินที่แอปเพิ่งสร้าง (ดู openIcs ใน app.js)
 const FILES = [
   "./",
   "./index.html",
   "./app.js",
+  "./game.js",
   "./app.css",
   "./config.js",
   "./manifest.webmanifest",
   "./anim/boy-day.jpg",
   "./anim/boy-eve.jpg",
   "./anim/boy-night.jpg",
+  "./anim/boy-run.webp",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

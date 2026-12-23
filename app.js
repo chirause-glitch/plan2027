@@ -28,8 +28,9 @@ const ICON_CATS = [
   ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
 ];
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
-const VERSION = '0.6.2', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
+const VERSION = '0.7.0', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-23';
 const CHANGES = [
+  ['0.7.0', 'หน้าแรกเลือกภาพเคลื่อนไหวแบบเกมได้ที่ปุ่มเฟือง ฉากเปลี่ยนเองเมื่อบันทึกกิจกรรม · เก็บเลเวล: 1 นาที = 1 XP เลเวลขึ้นเรื่อย ๆ ทุก 5 เลเวลเปิดโลกใหม่ · สู้บอส: เวลาที่ทำลดพลังบอสประจำสัปดาห์ · สร้างเมือง: ตึกของแต่ละกิจกรรมสูงขึ้นตามชั่วโมงสะสม'],
   ['0.6.2', 'ตั้งค่า > กิจกรรมและเป้าหมาย: เป้าต่อสัปดาห์เปลี่ยนจากนาทีเป็นชั่วโมง เหมือนเป้าทั้งปี ใส่ทศนิยมได้ เช่น 5.5 = 5 ชั่วโมง 30 นาที (ค่าเดิมแปลงให้เอง)'],
   ['0.6.1', 'ไตรมาส: กรอกเป้าหมายชั่วโมงเองได้ (ไม่กรอกใช้เป้าทั้งปี ÷ 4) แสดง % = ชั่วโมงจริง ÷ เป้า และสีแนะนำ 80% ขึ้นไป เขียว · 50–79% เหลือง · ต่ำกว่า 50% แดง กดเลือกสถานะเองทับได้ · ทั้งปี: แก้เป้าชั่วโมงทั้งปีได้ในตาราง เห็น % ของแต่ละกิจกรรมและรวม ช่องไตรมาสบอกทั้งชั่วโมงและ %'],
   ['0.6.0', 'สรุปผลมีแบบ ไตรมาส: ตั้งเป้าหมายหลัก 1 ประโยคต่อกิจกรรม เห็นชั่วโมงที่ทำจริงอัตโนมัติ ประเมินสถานะตอนสิ้นไตรมาส เขียว ผ่าน / เหลือง ประคอง / แดง ปรับโครง พร้อมหมายเหตุ · ทั้งปี มีตารางภาพรวม 4 ไตรมาส (ชั่วโมงในช่อง สีตามสถานะ) และช่องเขียนบทสรุปปีกับทิศทางปีถัดไป · เป้ารายไตรมาสแบบเดิมย้ายมาเป็นเป้าหมายหลักของไตรมาสนั้นให้เอง'],
@@ -142,8 +143,9 @@ function doUndo(){
 
 /* ---------- แอนิเมชันหน้าแรก ----------
    แต่ละตัวมีวิดีโอ 3 ช่วงเวลาใน anim/ (ภาพเจนจาก Canva แล้วทำเป็นวิดีโอ 8 วินาที ครอป 960x400)
-   เพิ่มตัวใหม่: ใส่ไฟล์ anim/<id>-day|eve|night.mp4 และ .jpg แล้วเพิ่มแถวใน ANIMS */
-const ANIMS = [{id:'boy', name:'เด็กผู้ชายวิ่ง'}];
+   เพิ่มตัวใหม่: ใส่ไฟล์ anim/<id>-day|eve|night.mp4 และ .jpg แล้วเพิ่มแถวใน ANIMS
+   แถวที่มี game:1 คือฉากเกม วาดสดใน game.js จากรายการที่บันทึก ไม่ใช้วิดีโอ */
+const ANIMS = [{id:'boy', name:'เด็กผู้ชายวิ่ง'}, {id:'quest', name:'เกมเก็บเลเวล', game:1}, {id:'boss', name:'เกมสู้บอส', game:1}, {id:'town', name:'เกมสร้างเมือง', game:1}];
 const ANIM_FX = [['auto','ตามอากาศจริง'],['none','ปกติ'],['snow','หิมะตก'],['leaf','ใบไม้ปลิว'],['rain','ฝนตก'],['petal','ซากุระร่วง']];
 const ANIM_TM = [['auto','ตามเวลาจริง'],['day','กลางวัน'],['eve','เย็น'],['night','กลางคืน']];
 function animP(){ if(!P.anim || typeof P.anim !== 'object') P.anim = {}; const A = P.anim;
@@ -170,10 +172,24 @@ function animFx(){ const A = animP(); if(A.fx !== 'auto') return [A.fx, 1];
   return ['none', 1]; }
 function animTime(){ const A = animP(); if(A.tm !== 'auto') return A.tm; const h = new Date().getHours(); return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'eve' : 'night'; }
 const animSrc = () => 'anim/'+animP().id+'-'+animTime();
+const isGame = () => !!ANIMS.find(x => x.id === animP().id)?.game && !!window.LevelGame;
+/* ข้อมูลที่ฉากเกมใช้ คิดจากรายการที่ทำแล้วทั้งหมด (1 นาที = 1 XP) */
+function gameData(){
+  const t = todayS(), mon = monday(new Date()), a = ymd(mon), b = ymd(addDays(mon,6)), y = new Date().getFullYear(), from = y > 2027 ? y+'-01-01' : '';
+  const done = {}; let xp = 0;
+  for(const i of S.items) if(i.st === 'done'){ const am = +i.am || 0; done[i.id] = {a:i.a, am, wk:i.date >= a && i.date <= b}; xp += am; }
+  const wn = Math.round((mon - new Date(2026,11,21))/6048e5), mod = (v,m) => ((v%m)+m)%m;
+  const max = S.acts.reduce((s,x) => s+x.week, 0) || inWeek(mon).reduce((s,i) => s+(+i.m||0), 0) || 300;
+  return {mode:animP().id, xp, done,
+    items:S.items.filter(i => i.date === t).sort(sortIt).map(i => { const x = act(i.a); return {id:i.id, icon:x.icon, color:colorOk(x.color), st:i.st}; }),
+    boss:{max, done:doneMin('', a, b), kind:mod(wn,4), world:mod(wn,6)},
+    town:S.acts.map(x => ({id:x.id, name:x.name, icon:x.icon, color:colorOk(x.color), min:doneMin(x.id, from, '9999'), goal:(x.goalH || 100)*60}))};
+}
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function animScene(){
   const A = animP(), gear = '<button class="gear" data-a="animset" aria-label="ตั้งค่าแอนิเมชัน">'+GEAR+'</button>';
   if(!A.on) return '<div class="scene off"><span class="sub">แอนิเมชันปิดอยู่ กดเฟืองเพื่อเปิด</span>'+gear+'</div>';
+  if(isGame()){ LevelGame.update(gameData()); return '<div class="scene game"><canvas id="hgame" aria-hidden="true"></canvas><canvas id="hfx" aria-hidden="true"></canvas>'+LevelGame.hud()+gear+'</div>'; }
   const src = animSrc();
   return '<div class="scene"><video id="hvid" src="'+src+'.mp4" poster="'+src+'.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><canvas id="hfx" aria-hidden="true"></canvas>'+gear+'</div>';
 }
@@ -196,7 +212,8 @@ function animPlay(v){
   const p = v.play?.(); if(p && p.catch) p.catch(() => {});
 }
 function animMount(keep){
-  let v = $('hvid'); if(!v) return;
+  let v = $('hvid');
+  if(!v){ if($('hgame')){ cancelAnimationFrame(animRAF); animFrame(performance.now()); } return; }
   if(keep && keep.getAttribute('src') === v.getAttribute('src')){ v.replaceWith(keep); v = keep; }
   else { v.muted = true; v.defaultMuted = true; v.playsInline = true; ['loadeddata','canplay'].forEach(ev => v.addEventListener(ev, () => animPlay(v))); }
   animPlay(v);
@@ -208,6 +225,7 @@ const arnd = i => { const x = Math.sin(i*127.1+311.7)*43758.5453; return x - Mat
 function animFrame(now){
   animRAF = 0;
   const cv = $('hfx'); if(!cv || document.hidden) return;
+  const gm = $('hgame'); if(gm) LevelGame.frame(now, gm, animTime());
   if(now - vidTry > 1500){ vidTry = now; animPlay($('hvid')); }
   if(animP().fx === 'auto' && P.geo && !P.wxOff && now - wxTry > 6e4 && (!P.wx || Date.now() - P.wx.at > 30*6e4)){ wxTry = now; wxLoad(); }
   const [fx, fxN] = animFx(), tm = animTime(), t = now/1000, H = 48, W = Math.round(H*cv.clientWidth/Math.max(1,cv.clientHeight));
