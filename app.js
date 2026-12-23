@@ -28,8 +28,9 @@ const ICON_CATS = [
   ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
 ];
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
-const VERSION = '0.6.2', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-22';
+const VERSION = '0.6.3', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-23';
 const CHANGES = [
+  ['0.6.3','ผู้ช่วย AI ตอบเร็วขึ้น: ใช้รุ่น Gemini Flash-Lite แบบเดียวกับเว็บรายรับรายจ่าย และคำตอบขึ้นทีละส่วนโดยไม่ต้องรอจนครบ'],
   ['0.6.2', 'ตั้งค่า > กิจกรรมและเป้าหมาย: เป้าต่อสัปดาห์เปลี่ยนจากนาทีเป็นชั่วโมง เหมือนเป้าทั้งปี ใส่ทศนิยมได้ เช่น 5.5 = 5 ชั่วโมง 30 นาที (ค่าเดิมแปลงให้เอง)'],
   ['0.6.1', 'ไตรมาส: กรอกเป้าหมายชั่วโมงเองได้ (ไม่กรอกใช้เป้าทั้งปี ÷ 4) แสดง % = ชั่วโมงจริง ÷ เป้า และสีแนะนำ 80% ขึ้นไป เขียว · 50–79% เหลือง · ต่ำกว่า 50% แดง กดเลือกสถานะเองทับได้ · ทั้งปี: แก้เป้าชั่วโมงทั้งปีได้ในตาราง เห็น % ของแต่ละกิจกรรมและรวม ช่องไตรมาสบอกทั้งชั่วโมงและ %'],
   ['0.6.0', 'สรุปผลมีแบบ ไตรมาส: ตั้งเป้าหมายหลัก 1 ประโยคต่อกิจกรรม เห็นชั่วโมงที่ทำจริงอัตโนมัติ ประเมินสถานะตอนสิ้นไตรมาส เขียว ผ่าน / เหลือง ประคอง / แดง ปรับโครง พร้อมหมายเหตุ · ทั้งปี มีตารางภาพรวม 4 ไตรมาส (ชั่วโมงในช่อง สีตามสถานะ) และช่องเขียนบทสรุปปีกับทิศทางปีถัดไป · เป้ารายไตรมาสแบบเดิมย้ายมาเป็นเป้าหมายหลักของไตรมาสนั้นให้เอง'],
@@ -702,7 +703,7 @@ function vSet(){
   h += sec('ai','ผู้ช่วย AI (Gemini)','ไม่บังคับ ช่วยสรุปและแนะนำแผน')+'<div class="card"><p class="sub">ไม่บังคับ ใช้ API key ฟรีของคุณเอง key เก็บในเครื่องนี้เท่านั้น ตอนถาม แอปจะส่งตัวเลขสรุป (ชื่อด้าน ชั่วโมง เปอร์เซ็นต์ เป้ารายไตรมาส) ไปให้ Google Gemini</p>'+
     '<p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">สร้าง API key ที่ Google AI Studio</a></p>'+
     '<label for="gkey">API key</label><input id="gkey" type="password" autocomplete="off" value="'+esc(g?.key||'')+'">'+
-    '<label for="gmodel" style="margin-top:8px">รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</label><input id="gmodel" autocomplete="off" value="'+esc(g?.model||'gemini-flash-latest')+'">'+
+    '<label for="gmodel" style="margin-top:8px">รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</label><input id="gmodel" autocomplete="off" value="'+esc(g?.model||GEM_FAST)+'">'+
     '<div class="row" style="margin-top:10px"><button class="pri" data-a="gsave">บันทึก</button><button data-a="gtest">ทดสอบ</button>'+(g?.key ? '<button class="ghost" data-a="gclear">เลิกใช้</button>' : '')+'</div><p class="sub" id="gmsg"></p></div></details>';
   h += sec('reset','ล้างข้อมูล','ลบทุกอย่างแล้วเริ่มใหม่')+'<div class="card"><p class="sub">ลบทุกอย่างแล้วกลับไปเป็นค่าตัวอย่าง'+(P.mode === 'google' ? ' ใน Google Drive ด้วย (ไฟล์สำรองยังอยู่)' : '')+'</p><button class="ghost" data-a="reset">ล้างทั้งหมด</button></div></details>';
   h += sec('about','เกี่ยวกับแอป','Level Up เวอร์ชัน '+VERSION+' · '+VER_TAG)+'<div class="card">'+
@@ -1040,24 +1041,60 @@ function iconSheet(i){
 }
 
 /* ---------- ผู้ช่วย AI (Gemini, ใช้ key ของผู้ใช้) ---------- */
-const gemCfg = () => { try { return JSON.parse(localStorage.getItem('plan-gemini') || 'null'); } catch(e){ return null; } };
+// รุ่น lite ตอบเร็วกว่ามาก (รุ่นเดียวกับช่องถามตอบในเว็บรายรับรายจ่าย)
+const GEM_FAST = 'gemini-flash-lite-latest', GEM_FULL = 'gemini-flash-latest', GEM_WAIT = 15000;
+// ค่าที่บันทึกก่อน v0.6.3 (ไม่มี v) เป็นรุ่นเริ่มต้นเดิม ให้ย้ายมารุ่นเร็ว ถ้าเลือกรุ่นเองหลังจากนั้นจะใช้ตามที่เลือก
+const gemCfg = () => { try { const c = JSON.parse(localStorage.getItem('plan-gemini') || 'null'); return c && !c.v && c.model === GEM_FULL ? {...c, model:GEM_FAST} : c; } catch(e){ return null; } };
 const GEM_BUSY = st => [429,500,503,504].includes(st);
-async function geminiOnce(cfg, model, text){
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent', {method:'POST',
-    headers:{'Content-Type':'application/json', 'x-goog-api-key':cfg.key},
-    body:JSON.stringify({systemInstruction:{parts:[{text:'คุณเป็นโค้ชส่วนตัวที่เป็นมิตร ตอบเป็นภาษาไทยสั้น ๆ ไม่เกิน 8 บรรทัด ใช้ข้อความธรรมดา ไม่ใช้ markdown อ้างตัวเลขจากข้อมูลที่ให้เท่านั้น แนะนำสิ่งที่ทำได้จริงในสัปดาห์หน้า และให้กำลังใจโดยไม่ตำหนิ'}]},
-      contents:[{role:'user', parts:[{text}]}], generationConfig:{temperature:0.6}})});
-  const j = await r.json().catch(() => ({}));
-  if(!r.ok){ const e = new Error('HTTP '+r.status+' '+(j.error?.message||'')); e.status = r.status; throw e; }
-  return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').replace(/\*\*|^#+\s*/gm, '').trim();
-}
-async function geminiCall(cfg, text, onWait){
-  const models = [...new Set([cfg.model || 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-latest'])];
-  let last;
-  for(const [k, m] of models.entries()){
-    try { return await geminiOnce(cfg, m, text); }
-    catch(e){ last = e; if(!GEM_BUSY(e.status) && e.status !== 404) throw e; onWait?.(k ? 'Gemini คนใช้เยอะ กำลังลองรุ่นอื่น…' : 'Gemini คนใช้เยอะ กำลังลองใหม่…'); await sleep(1200); }
+const gemClean = t => t.replace(/\*\*|^#+\s*/gm, '').trim();
+// รับคำตอบแบบสตรีม: onText ได้ข้อความสะสมทุกครั้งที่มีเพิ่ม ถ้าเงียบเกิน GEM_WAIT ถือว่ารุ่นนั้นไม่ว่าง (504)
+async function geminiOnce(cfg, model, text, onText, signal){
+  const ac = new AbortController(), stop = () => ac.abort();
+  let timer, late = false, full = '', buf = '';
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { late = true; ac.abort(); }, GEM_WAIT); };
+  const line = l => {
+    if(!l.startsWith('data:')) return;
+    const j = JSON.parse(l.slice(5));
+    if(j.error){ const e = new Error(j.error.message || ''); e.status = j.error.code; throw e; }
+    const add = (j.candidates?.[0]?.content?.parts || []).map(p => p.thought ? '' : p.text || '').join('');
+    if(add){ full += add; onText?.(gemClean(full)); }
+  };
+  if(signal?.aborted) stop(); else signal?.addEventListener('abort', stop);
+  arm();
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse', {method:'POST', signal:ac.signal,
+      headers:{'Content-Type':'application/json', 'x-goog-api-key':cfg.key},
+      body:JSON.stringify({systemInstruction:{parts:[{text:'คุณเป็นโค้ชส่วนตัวที่เป็นมิตร ตอบเป็นภาษาไทยสั้น ๆ ไม่เกิน 8 บรรทัด ใช้ข้อความธรรมดา ไม่ใช้ markdown อ้างตัวเลขจากข้อมูลที่ให้เท่านั้น แนะนำสิ่งที่ทำได้จริงในสัปดาห์หน้า และให้กำลังใจโดยไม่ตำหนิ'}]},
+        contents:[{role:'user', parts:[{text}]}], generationConfig:{temperature:0.6}})});
+    if(!r.ok){ const j = await r.json().catch(() => ({})), e = new Error('HTTP '+r.status+' '+(j.error?.message||'')); e.status = r.status; throw e; }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    for(;;){
+      const {done, value} = await rd.read();
+      arm();
+      buf += done ? dec.decode() : dec.decode(value, {stream:true});
+      const ls = buf.split(/\r?\n/); buf = done ? '' : ls.pop();
+      ls.forEach(line);
+      if(done) return gemClean(full);
+    }
   }
+  catch(e){ if(late){ const t = new Error('timeout'); t.status = 504; throw t; } throw e; }
+  finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
+}
+async function geminiCall(cfg, text, {onWait, onText, signal} = {}){
+  const first = cfg.model || GEM_FAST, models = [...new Set([first, GEM_FAST, GEM_FULL])];
+  let last;
+  const attempt = async m => {
+    try { return {text:await geminiOnce(cfg, m, text, onText, signal)}; }
+    catch(e){ last = e; if(signal?.aborted || (!GEM_BUSY(e.status) && e.status !== 404)) throw e; return null; }
+  };
+  // รุ่นอื่นลองต่อได้ทันที ไม่ต้องหน่วงเวลา หน่วงเฉพาะตอนกลับมาลองรุ่นแรกซ้ำ
+  let firstBusy = false;
+  for(const [k, m] of models.entries()){
+    if(k) onWait?.('Gemini คนใช้เยอะ กำลังลองรุ่นอื่น…');
+    const ok = await attempt(m); if(ok) return ok.text;
+    if(!k) firstBusy = GEM_BUSY(last.status) && last.message !== 'timeout';
+  }
+  if(firstBusy){ onWait?.('Gemini คนใช้เยอะ กำลังลองใหม่…'); await sleep(1200); const ok = await attempt(first); if(ok) return ok.text; }
   throw last;
 }
 function aiSummary(){
@@ -1074,16 +1111,21 @@ function aiCard(){
     [['สรุปสัปดาห์นี้ให้หน่อย','สรุปสัปดาห์นี้'],['ควรปรับแผนสัปดาห์หน้ายังไง','ควรปรับแผนยังไง'],['ให้กำลังใจหน่อย','ให้กำลังใจ']].map(([q,l]) => '<button class="chip" data-a="ask" data-q="'+esc(q)+'">'+esc(l)+'</button>').join('')+
     '</div><div class="row" style="margin-top:8px"><input id="askin" class="grow" style="width:auto" placeholder="ถามอะไรก็ได้เกี่ยวกับแผน"><button data-a="ask">ถาม</button></div><div class="ans" id="askout"></div></div>';
 }
+let askAc = null; // ถามใหม่ = ยกเลิกคำถามเดิม
 async function ask(qText){
   const cfg = gemCfg(), out = $('askout'); if(!cfg?.key || !out) return;
   const qq = (qText || $('askin')?.value || '').trim(); if(!qq) return;
+  askAc?.abort(); const ac = askAc = new AbortController();
   out.textContent = 'กำลังคิด…';
   try {
-    out.textContent = await geminiCall(cfg, 'ข้อมูลแผนของฉัน (JSON):\n'+JSON.stringify(aiSummary())+'\n\nคำถาม: '+qq, w => { out.textContent = w; }) || 'ไม่มีคำตอบ';
+    const show = w => { if(!ac.signal.aborted) out.textContent = w; };
+    const ans = await geminiCall(cfg, 'ข้อมูลแผนของฉัน (JSON):\n'+JSON.stringify(aiSummary())+'\n\nคำถาม: '+qq, {onWait:show, onText:show, signal:ac.signal});
+    if(ac.signal.aborted) return;
+    out.textContent = ans || 'ไม่มีคำตอบ';
     // ถามสำเร็จ: ล้างช่องพิมพ์ (ถ้าไม่สำเร็จ ข้อความยังอยู่ให้กดถามใหม่ได้)
     const inp = $('askin'); if(inp && !qText && inp.value.trim() === qq) inp.value = '';
   }
-  catch(e){ out.textContent = GEM_BUSY(e.status) ? 'ตอนนี้ Gemini มีคนใช้เยอะ ลองใหม่อีกสักครู่' : e.status === 400 || e.status === 403 ? 'API key ใช้ไม่ได้ ตรวจในหน้า ตั้งค่า' : 'ถามไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; }
+  catch(e){ if(ac.signal.aborted) return; out.textContent = GEM_BUSY(e.status) ? 'ตอนนี้ Gemini มีคนใช้เยอะ ลองใหม่อีกสักครู่' : e.status === 400 || e.status === 403 ? 'API key ใช้ไม่ได้ ตรวจในหน้า ตั้งค่า' : 'ถามไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; }
 }
 
 /* ---------- สภาพอากาศ (Open-Meteo ฟรี ไม่ต้องใช้ key ข้อมูลไม่กี่ร้อยไบต์ เก็บไว้ 30 นาที) ---------- */
@@ -1196,7 +1238,7 @@ document.addEventListener('click', async e => {
     case 'iconpick': iconSheet(+b.dataset.i); break;
     case 'iconset': { const x = S.acts[+b.dataset.i]; if(x && FE.has(b.value)){ x.icon = b.value; cfgTouch(); save(); closeSheet(); render(); } break; }
     case 'reset': if(b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; b.classList.add('pri'); break; } replaceAll(fresh()); toast('ล้างข้อมูลแล้ว'); break;
-    case 'gsave': { const key = $('gkey').value.trim(); if(key) localStorage.setItem('plan-gemini', JSON.stringify({key, model:$('gmodel').value.trim() || 'gemini-flash-latest'})); else localStorage.removeItem('plan-gemini'); toast('บันทึกแล้ว'); render(); break; }
+    case 'gsave': { const key = $('gkey').value.trim(); if(key) localStorage.setItem('plan-gemini', JSON.stringify({key, model:$('gmodel').value.trim() || GEM_FAST, v:2})); else localStorage.removeItem('plan-gemini'); toast('บันทึกแล้ว'); render(); break; }
     case 'gclear': localStorage.removeItem('plan-gemini'); toast('เลิกใช้ Gemini แล้ว'); render(); break;
     case 'gtest': { const m = $('gmsg'); m.textContent = 'กำลังทดสอบ…'; try { await geminiCall({key:$('gkey').value.trim(), model:$('gmodel').value.trim()}, 'ตอบคำว่า พร้อม คำเดียว'); m.textContent = '✓ ใช้ได้'; } catch(x){ m.textContent = 'ใช้ไม่ได้: '+(x.status || 'เชื่อมต่อไม่ได้'); } break; }
     case 'ask': ask(b.dataset.q); break;
