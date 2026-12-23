@@ -214,6 +214,16 @@ input.sw:disabled{opacity:.45;cursor:default}
 .scene{position:relative;border-radius:14px;overflow:hidden;background:var(--card2)}
 .scene video,.scene canvas{display:block;width:100%;aspect-ratio:12/5;object-fit:cover}
 .scene canvas{position:absolute;inset:0;height:100%;pointer-events:none}
+/* หน้าแรกแบบเกม */
+.scene.game{aspect-ratio:2/1}
+.ghud{position:absolute;left:7px;top:7px;max-width:calc(100% - 58px);display:flex;align-items:center;gap:7px;padding:5px 10px 6px 6px;border-radius:12px;background:#0c1f3fcc;color:#fff;font-size:12px;line-height:1.25}
+.ghb{background:#ffd23f;color:#4a2b00;border-radius:8px;padding:4px 8px;font-size:14px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ghud img{width:24px;height:24px;flex:none}
+.ghm{display:block;min-width:112px;padding-left:2px}
+.ght{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghp{display:block;height:6px;margin-top:4px;border-radius:4px;background:#ffffff40;overflow:hidden}
+.ghp i{display:block;height:100%;border-radius:4px;background:#ffd23f;transition:width .45s ease-out}
+.ghp.hp i{background:#ff5470}
 .scene.off{background:none;min-height:44px;display:flex;align-items:center;padding:0 48px 0 6px}
 .gear{position:absolute;top:6px;right:6px;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:0;background:light-dark(#ffffffd9,#0a2540cc);color:var(--ink);display:grid;place-items:center;box-shadow:0 1px 4px #0003}
 .gear::after{content:'';position:absolute;inset:-4px}
