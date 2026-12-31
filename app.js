@@ -28,8 +28,9 @@ const ICON_CATS = [
   ['ธรรมชาติและสัตว์', ['seedling','potted-plant', ...PETS]]
 ];
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
-const VERSION = '0.6.3', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2026-12-23';
+const VERSION = '0.6.4', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2027-01-01';
 const CHANGES = [
+  ['0.6.4','เด็กผู้ชายวิ่งหน้าแรกเปลี่ยนจากวิดีโอเป็น CSS Animation ใช้ได้แม้ไม่มีเน็ต · ฉากกลางคืนมีพระจันทร์และแสงไฟในหมู่บ้าน'],
   ['0.6.3','ผู้ช่วย AI ตอบเร็วขึ้น: ใช้รุ่น Gemini Flash-Lite แบบเดียวกับเว็บรายรับรายจ่าย และคำตอบขึ้นทีละส่วนโดยไม่ต้องรอจนครบ'],
   ['0.6.2', 'ตั้งค่า > กิจกรรมและเป้าหมาย: เป้าต่อสัปดาห์เปลี่ยนจากนาทีเป็นชั่วโมง เหมือนเป้าทั้งปี ใส่ทศนิยมได้ เช่น 5.5 = 5 ชั่วโมง 30 นาที (ค่าเดิมแปลงให้เอง)'],
   ['0.6.1', 'ไตรมาส: กรอกเป้าหมายชั่วโมงเองได้ (ไม่กรอกใช้เป้าทั้งปี ÷ 4) แสดง % = ชั่วโมงจริง ÷ เป้า และสีแนะนำ 80% ขึ้นไป เขียว · 50–79% เหลือง · ต่ำกว่า 50% แดง กดเลือกสถานะเองทับได้ · ทั้งปี: แก้เป้าชั่วโมงทั้งปีได้ในตาราง เห็น % ของแต่ละกิจกรรมและรวม ช่องไตรมาสบอกทั้งชั่วโมงและ %'],
@@ -142,8 +143,9 @@ function doUndo(){
 
 
 /* ---------- แอนิเมชันหน้าแรก ----------
-   แต่ละตัวมีวิดีโอ 3 ช่วงเวลาใน anim/ (ภาพเจนจาก Canva แล้วทำเป็นวิดีโอ 8 วินาที ครอป 960x400)
-   เพิ่มตัวใหม่: ใส่ไฟล์ anim/<id>-day|eve|night.mp4 และ .jpg แล้วเพิ่มแถวใน ANIMS */
+   ฉากแยกเป็นชั้น ๆ แล้วขยับด้วย CSS ล้วน (ดู .run ใน app.css) มี 3 ช่วงเวลา day|eve|night ใน anim/
+   <id>-<เวลา>-bg = ท้องฟ้ากับภูเขา (อยู่นิ่ง), -tree = ต้นซากุระ, -road = รั้วกับเส้นลู่, -grass = หญ้าหน้าสุด, -run = ท่าวิ่ง 8 ท่าเรียงแนวนอน
+   เพิ่มตัวใหม่: ใส่ไฟล์ครบชุดตามชื่อนี้ แล้วเพิ่มแถวใน ANIMS */
 const ANIMS = [{id:'boy', name:'เด็กผู้ชายวิ่ง'}];
 const ANIM_FX = [['auto','ตามอากาศจริง'],['none','ปกติ'],['snow','หิมะตก'],['leaf','ใบไม้ปลิว'],['rain','ฝนตก'],['petal','ซากุระร่วง']];
 const ANIM_TM = [['auto','ตามเวลาจริง'],['day','กลางวัน'],['eve','เย็น'],['night','กลางคืน']];
@@ -170,13 +172,18 @@ function animFx(){ const A = animP(); if(A.fx !== 'auto') return [A.fx, 1];
   if(P.geo && sakuraSeason(P.geo[0], P.geo[1], w.t)) return ['petal', 1];
   return ['none', 1]; }
 function animTime(){ const A = animP(); if(A.tm !== 'auto') return A.tm; const h = new Date().getHours(); return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'eve' : 'night'; }
-const animSrc = () => 'anim/'+animP().id+'-'+animTime();
+function runScene(){
+  const tm = animTime(), f = k => 'anim/'+animP().id+'-'+tm+'-'+k+'.webp', im = k => '<img src="'+f(k)+'" alt="" draggable="false">', bg = k => ' style="background-image:url('+f(k)+')"';
+  return '<div class="run t-'+tm+'" id="hrun" data-k="'+f('')+'" aria-hidden="true">'+im('bg')+
+    '<div class="r-tree">'+im('tree')+'</div><div class="r-road"'+bg('road')+'></div><i class="r-sh"></i>'+
+    (tm === 'eve' ? '<div class="r-long"><div class="r-boy">'+im('run')+'</div></div>' : '')+
+    '<div class="r-boy">'+im('run')+'</div><i class="r-sw"></i><i class="r-sw"></i><i class="r-sw"></i><div class="r-grass"'+bg('grass')+'></div></div>';
+}
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function animScene(){
   const A = animP(), gear = '<button class="gear" data-a="animset" aria-label="ตั้งค่าแอนิเมชัน">'+GEAR+'</button>';
   if(!A.on) return '<div class="scene off"><span class="sub">แอนิเมชันปิดอยู่ กดเฟืองเพื่อเปิด</span>'+gear+'</div>';
-  const src = animSrc();
-  return '<div class="scene"><video id="hvid" src="'+src+'.mp4" poster="'+src+'.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><canvas id="hfx" aria-hidden="true"></canvas>'+gear+'</div>';
+  return '<div class="scene">'+runScene()+'<canvas id="hfx" aria-hidden="true"></canvas>'+gear+'</div>';
 }
 function animSheet(){
   const A = animP(), row = (k, list) => '<div class="row" style="flex-wrap:wrap;gap:6px">'+list.map(([v,l]) => '<button class="chip'+(A[k] === v ? ' on' : '')+'" data-a="animpick" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(A[k] === v)+'">'+esc(l)+'</button>').join('')+'</div>';
@@ -189,27 +196,18 @@ function animSheet(){
   const cur = document.querySelector('.sheet-bg .sheet');
   if(cur && cur.querySelector('[data-a="animpick"]')) cur.innerHTML = html; else sheet(html);
 }
-/* เล่นวิดีโอให้ติดตั้งแต่เปิดแอป: iPhone ต้องตั้ง muted/playsInline เป็น property ด้วย และบางครั้ง play() ครั้งแรกถูกยกเลิก
-   เพราะหน้าถูกวาดใหม่ระหว่างโหลด จึงลองซ้ำเมื่อโหลดพร้อม เมื่อแตะจอ เมื่อกลับมาที่แอป และใน animFrame ทุก ~1.5 วินาที */
-function animPlay(v){
-  if(!v || !v.isConnected || document.hidden || !v.paused) return;
-  v.muted = true; v.defaultMuted = true; v.playsInline = true;
-  const p = v.play?.(); if(p && p.catch) p.catch(() => {});
-}
+/* หน้าถูกวาดใหม่บ่อย: ใช้ฉากเดิมต่อถ้าเป็นช่วงเวลาเดียวกัน (รูปไม่กะพริบ) และตั้ง --t ตามนาฬิกา ให้วิ่งต่อจากจุดเดิมไม่กระตุกกลับไปเริ่มใหม่ */
 function animMount(keep){
-  let v = $('hvid'); if(!v) return;
-  if(keep && keep.getAttribute('src') === v.getAttribute('src')){ v.replaceWith(keep); v = keep; }
-  else { v.muted = true; v.defaultMuted = true; v.playsInline = true; ['loadeddata','canplay'].forEach(ev => v.addEventListener(ev, () => animPlay(v))); }
-  animPlay(v);
+  let r = $('hrun'); if(!r) return;
+  if(keep && keep !== r && keep.dataset.k === r.dataset.k){ r.replaceWith(keep); r = keep; }
+  r.style.setProperty('--t', (-performance.now()/1000).toFixed(3)+'s');
   if(!animRAF) animRAF = requestAnimationFrame(animFrame);
 }
-['pointerdown','touchstart','pageshow','focus'].forEach(ev => addEventListener(ev, () => animPlay($('hvid')), {passive:true}));
-let animRAF = 0, wxTry = -1e9, vidTry = 0;
+let animRAF = 0, wxTry = -1e9;
 const arnd = i => { const x = Math.sin(i*127.1+311.7)*43758.5453; return x - Math.floor(x); };
 function animFrame(now){
   animRAF = 0;
   const cv = $('hfx'); if(!cv || document.hidden) return;
-  if(now - vidTry > 1500){ vidTry = now; animPlay($('hvid')); }
   if(animP().fx === 'auto' && P.geo && !P.wxOff && now - wxTry > 6e4 && (!P.wx || Date.now() - P.wx.at > 30*6e4)){ wxTry = now; wxLoad(); }
   const [fx, fxN] = animFx(), tm = animTime(), t = now/1000, H = 48, W = Math.round(H*cv.clientWidth/Math.max(1,cv.clientHeight));
   const k = Math.min(4, Math.max(1, Math.round(cv.clientHeight*devicePixelRatio/H)));
@@ -759,11 +757,11 @@ function render(){
   const tabs = $('tabs');
   if(!P.mode){ app.innerHTML = vWelcome(); tabs.classList.add('hidden'); return; }
   tabs.classList.remove('hidden');
-  const keepVid = $('hvid');
+  const keepRun = $('hrun');
   app.innerHTML = tab === 'today' ? vToday() : tab === 'week' ? vWeek() : tab === 'stats' ? vStats() : vSet();
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if(tab === 'stats' && statPer === 'year') drawCharts();
-  animMount(keepVid);
+  animMount(keepRun);
   renderSyncLine();
 }
 
