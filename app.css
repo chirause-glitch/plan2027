@@ -230,17 +230,13 @@ input.sw:disabled{opacity:.45;cursor:default}
 .r-park{left:0;top:0;width:calc(3717/1344*100%);height:100%;animation:r-park 14.4s linear var(--t) infinite}
 .r-it{overflow:hidden}
 .r-it img{left:0;top:0;width:100%;height:100%}
-.r-it.couple img,.r-it.girl img,.r-it.cat img{width:400%;animation:r-step 1s steps(4) var(--t) infinite}
-.r-it.girl img{animation-duration:.55s}
-.r-it.cat img{animation-duration:1.8s}
+.r-it.cat img{width:400%;animation:r-step 1.8s steps(4) var(--t) infinite}
 .t-night .r-it.lamp,.t-eve .r-it.lamp{overflow:visible}
 .t-night .r-it.lamp::after,.t-eve .r-it.lamp::after{content:'';position:absolute;left:50%;top:14.5%;width:420%;aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#ffe7a4b8,#ffd98038 45%,#ffd98000)}
 .t-eve .r-it.lamp::after{opacity:.55}
 .r-pal{left:100%;top:39.3%;width:10.94%;height:42.32%;animation:r-pal 21s linear var(--t) infinite}
-.r-pal.pal2{animation-delay:calc(var(--t) - 10.5s)}
 .r-pal>div{inset:0;overflow:hidden}
 .r-pal img,.r-dog img{left:0;top:0;width:800%;height:100%;animation:r-step .72s steps(8) var(--t) infinite}
-.r-pal.pal2 img{animation-delay:calc(var(--t) - .3s)}
 .r-ps{left:8%;bottom:-2.5%;width:82%;height:5%;border-radius:50%;background:#3a1a1e;opacity:.4}
 .r-dog{left:27.7%;top:61.2%;width:13.02%;height:25.18%;overflow:hidden}
 .r-dog img{animation-duration:.5333s}
