@@ -30,7 +30,7 @@ const ICON_CATS = [
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
 const VERSION = '0.6.4', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2027-01-01';
 const CHANGES = [
-  ['0.6.4','เด็กผู้ชายวิ่งหน้าแรกเปลี่ยนจากวิดีโอเป็น CSS Animation ใช้ได้แม้ไม่มีเน็ต · ฉากกลางคืนมีพระจันทร์และแสงไฟในหมู่บ้าน'],
+  ['0.6.4','เด็กผู้ชายวิ่งหน้าแรกเปลี่ยนจากวิดีโอเป็น CSS Animation ใช้ได้แม้ไม่มีเน็ต · มีหมาวิ่งตาม เพื่อนนักวิ่ง ตายายบนม้านั่ง เด็กโบกธง แมว เสาไฟ และตู้น้ำข้างทาง · ฉากกลางคืนมีพระจันทร์และแสงไฟในหมู่บ้าน'],
   ['0.6.3','ผู้ช่วย AI ตอบเร็วขึ้น: ใช้รุ่น Gemini Flash-Lite แบบเดียวกับเว็บรายรับรายจ่าย และคำตอบขึ้นทีละส่วนโดยไม่ต้องรอจนครบ'],
   ['0.6.2', 'ตั้งค่า > กิจกรรมและเป้าหมาย: เป้าต่อสัปดาห์เปลี่ยนจากนาทีเป็นชั่วโมง เหมือนเป้าทั้งปี ใส่ทศนิยมได้ เช่น 5.5 = 5 ชั่วโมง 30 นาที (ค่าเดิมแปลงให้เอง)'],
   ['0.6.1', 'ไตรมาส: กรอกเป้าหมายชั่วโมงเองได้ (ไม่กรอกใช้เป้าทั้งปี ÷ 4) แสดง % = ชั่วโมงจริง ÷ เป้า และสีแนะนำ 80% ขึ้นไป เขียว · 50–79% เหลือง · ต่ำกว่า 50% แดง กดเลือกสถานะเองทับได้ · ทั้งปี: แก้เป้าชั่วโมงทั้งปีได้ในตาราง เห็น % ของแต่ละกิจกรรมและรวม ช่องไตรมาสบอกทั้งชั่วโมงและ %'],
@@ -172,12 +172,21 @@ function animFx(){ const A = animP(); if(A.fx !== 'auto') return [A.fx, 1];
   if(P.geo && sakuraSeason(P.geo[0], P.geo[1], w.t)) return ['petal', 1];
   return ['none', 1]; }
 function animTime(){ const A = animP(); if(A.tm !== 'auto') return A.tm; const h = new Date().getHours(); return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'eve' : 'night'; }
+/* ของข้างทาง (anim/park-<เวลา>-<ชื่อ>.webp) ใช้ร่วมกันทุกตัวละคร หน่วยเป็น px ของภาพต้นฉบับ 1344x560
+   [ชื่อ, ตำแหน่งซ้ายบนแถบยาว PARK_W, ขอบล่าง]  PARK_W = 3 เท่าของแถบรั้ว จะได้เลื่อนด้วยความเร็วเดียวกันพอดี */
+const PARK_W = 3717, PARK_SIZE = {couple:[240,202,4], girl:[148,181,4], cat:[48,72,4], lamp:[61,300,1], bench:[158,97,1], vend:[108,187,1], flowers:[92,63,1]};
+const PARK = [['lamp',90,434],['couple',330,440],['flowers',620,438],['girl',980,440],['lamp',1330,434],['bench',1440,438],['cat',1790,398],['vend',2060,438],['flowers',2200,438],['lamp',2570,434],['couple',2790,440],['cat',3170,398],['girl',3400,440]];
 function runScene(){
-  const tm = animTime(), f = k => 'anim/'+animP().id+'-'+tm+'-'+k+'.webp', im = k => '<img src="'+f(k)+'" alt="" draggable="false">', bg = k => ' style="background-image:url('+f(k)+')"';
+  const tm = animTime(), f = k => 'anim/'+animP().id+'-'+tm+'-'+k+'.webp', pk = k => '<img src="anim/park-'+tm+'-'+k+'.webp" alt="" draggable="false">';
+  const im = k => '<img src="'+f(k)+'" alt="" draggable="false">', bg = k => ' style="background-image:url('+f(k)+')"', pc = (v, m) => (v/m*100).toFixed(3)+'%';
+  const item = (k, x, b) => { const [w,h,n] = PARK_SIZE[k]; return '<div class="r-it '+k+'" style="left:'+pc(x,PARK_W)+';top:'+pc(b-h,560)+';width:'+pc(w,PARK_W)+';height:'+pc(h,560)+(n > 1 ? ';--n:'+n : '')+'">'+pk(k)+'</div>'; };
+  const park = PARK.map(([k,x,b]) => item(k,x,b)+(x < 1344 ? item(k,x+PARK_W,b) : '')).join('');       // ช่วงต้นแถบวางซ้ำท้ายแถบ ให้วนต่อกันสนิท
+  const boy = '<div class="r-boy">'+im('run')+'</div>', dog = '<div class="r-dog">'+pk('dog')+'</div>';
   return '<div class="run t-'+tm+'" id="hrun" data-k="'+f('')+'" aria-hidden="true">'+im('bg')+
-    '<div class="r-tree">'+im('tree')+'</div><div class="r-road"'+bg('road')+'></div><i class="r-sh"></i>'+
-    (tm === 'eve' ? '<div class="r-long"><div class="r-boy">'+im('run')+'</div></div>' : '')+
-    '<div class="r-boy">'+im('run')+'</div><i class="r-sw"></i><i class="r-sw"></i><i class="r-sw"></i><div class="r-grass"'+bg('grass')+'></div></div>';
+    '<div class="r-tree">'+im('tree')+'</div><div class="r-road"'+bg('road')+'></div><div class="r-park">'+park+'</div>'+
+    ['pal1','pal2'].map(k => '<div class="r-pal '+k+'"><i class="r-ps"></i><div>'+pk(k)+'</div></div>').join('')+
+    '<i class="r-sh"></i><i class="r-sh dg"></i>'+(tm === 'eve' ? '<div class="r-long">'+dog+boy+'</div>' : '')+
+    dog+boy+'<b class="r-sw"></b><b class="r-sw"></b><b class="r-sw"></b><div class="r-grass"'+bg('grass')+'></div></div>';
 }
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function animScene(){
