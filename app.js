@@ -30,7 +30,7 @@ const ICON_CATS = [
 /* เวอร์ชันของแอป: แก้ทุกครั้งที่ปล่อยของใหม่ (คู่กับ CACHE ใน sw.js) */
 const VERSION = '0.6.4', VER_TAG = 'เวอร์ชันทดสอบ (Beta)', VER_DATE = '2027-01-01';
 const CHANGES = [
-  ['0.6.4','เด็กผู้ชายวิ่งหน้าแรกเปลี่ยนจากวิดีโอเป็น CSS Animation ใช้ได้แม้ไม่มีเน็ต · แต่ละช่วงเวลาไม่เหมือนกัน เช้ามีคนวิ่งผ่าน เย็นมีหมาวิ่งตาม กลางคืนมีหมากับแมว · ฉากกลางคืนมีพระจันทร์และแสงไฟในหมู่บ้าน'],
+  ['0.6.4','เด็กผู้ชายวิ่งหน้าแรกเปลี่ยนจากวิดีโอเป็น CSS Animation ใช้ได้แม้ไม่มีเน็ต · แต่ละช่วงเวลาไม่เหมือนกัน เช้ามีคนวิ่งผ่าน กลางคืนมีแมวบนรั้ว · ฉากกลางคืนมีพระจันทร์และแสงไฟในหมู่บ้าน'],
   ['0.6.3','ผู้ช่วย AI ตอบเร็วขึ้น: ใช้รุ่น Gemini Flash-Lite แบบเดียวกับเว็บรายรับรายจ่าย และคำตอบขึ้นทีละส่วนโดยไม่ต้องรอจนครบ'],
   ['0.6.2', 'ตั้งค่า > กิจกรรมและเป้าหมาย: เป้าต่อสัปดาห์เปลี่ยนจากนาทีเป็นชั่วโมง เหมือนเป้าทั้งปี ใส่ทศนิยมได้ เช่น 5.5 = 5 ชั่วโมง 30 นาที (ค่าเดิมแปลงให้เอง)'],
   ['0.6.1', 'ไตรมาส: กรอกเป้าหมายชั่วโมงเองได้ (ไม่กรอกใช้เป้าทั้งปี ÷ 4) แสดง % = ชั่วโมงจริง ÷ เป้า และสีแนะนำ 80% ขึ้นไป เขียว · 50–79% เหลือง · ต่ำกว่า 50% แดง กดเลือกสถานะเองทับได้ · ทั้งปี: แก้เป้าชั่วโมงทั้งปีได้ในตาราง เห็น % ของแต่ละกิจกรรมและรวม ช่องไตรมาสบอกทั้งชั่วโมงและ %'],
@@ -175,24 +175,24 @@ function animTime(){ const A = animP(); if(A.tm !== 'auto') return A.tm; const h
 /* ของข้างทาง (anim/park-<เวลา>-<ชื่อ>.webp) ใช้ร่วมกันทุกตัวละคร หน่วยเป็น px ของภาพต้นฉบับ 1344x560
    [ชื่อ, ตำแหน่งซ้ายบนแถบยาว PARK_W, ขอบล่าง]  PARK_W = 3 เท่าของแถบรั้ว จะได้เลื่อนด้วยความเร็วเดียวกันพอดี */
 const PARK_W = 3717, PARK_SIZE = {cat:[48,72,4], lamp:[61,300,1], bench:[158,97,1], flowers:[92,63,1], vend:[131,180,1]};
-/* แต่ละช่วงเวลามีของไม่เหมือนกัน: เช้ามีผู้หญิงวิ่งผ่าน เย็นมีหมา กลางคืนมีหมากับแมว (หมาและคนวิ่งผ่านอยู่ใน CAST) */
+/* แต่ละช่วงเวลามีของไม่เหมือนกัน: เช้ามีผู้หญิงวิ่งผ่าน กลางคืนมีแมว (คนวิ่งผ่านอยู่ใน CAST) */
 const PARK = {
   day:[['flowers',160,438],['bench',620,438],['lamp',1120,434],['flowers',1560,438],['flowers',1680,438],['vend',2130,438],['bench',2330,438],['lamp',2760,434],['flowers',3260,438]],
   eve:[['lamp',160,434],['bench',300,438],['flowers',900,438],['lamp',1400,434],['flowers',1950,438],['lamp',2640,434],['bench',2780,438],['flowers',3300,438]],
   night:[['lamp',120,434],['cat',560,398],['lamp',1050,434],['bench',1180,438],['lamp',1980,434],['vend',2090,438],['flowers',2290,438],['cat',2620,398],['lamp',2910,434],['bench',3040,438]]
 };
-const CAST = {day:['pal'], eve:['dog'], night:['dog']};
+const CAST = {day:['pal'], eve:[], night:[]};
 function runScene(){
   const tm = animTime(), f = k => 'anim/'+animP().id+'-'+tm+'-'+k+'.webp', pk = k => '<img src="anim/park-'+tm+'-'+k+'.webp" alt="" draggable="false">';
   const im = k => '<img src="'+f(k)+'" alt="" draggable="false">', bg = k => ' style="background-image:url('+f(k)+')"', pc = (v, m) => (v/m*100).toFixed(3)+'%';
   const item = (k, x, b) => { const [w,h,n] = PARK_SIZE[k]; return '<div class="r-it '+k+'" style="left:'+pc(x,PARK_W)+';top:'+pc(b-h,560)+';width:'+pc(w,PARK_W)+';height:'+pc(h,560)+(n > 1 ? ';--n:'+n : '')+'">'+pk(k)+'</div>'; };
   const cast = CAST[tm], park = PARK[tm].map(([k,x,b]) => item(k,x,b)+(x < 1344 ? item(k,x+PARK_W,b) : '')).join('');       // ช่วงต้นแถบวางซ้ำท้ายแถบ ให้วนต่อกันสนิท
-  const boy = '<div class="r-boy">'+im('run')+'</div>', dog = cast.includes('dog') ? '<div class="r-dog">'+pk('dog')+'</div>' : '';
+  const boy = '<div class="r-boy">'+im('run')+'</div>';
   return '<div class="run t-'+tm+'" id="hrun" data-k="'+f('')+'" aria-hidden="true">'+im('bg')+
     '<div class="r-tree">'+im('tree')+'</div><div class="r-road"'+bg('road')+'></div><div class="r-park">'+park+'</div>'+
     (cast.includes('pal') ? '<div class="r-pal"><i class="r-ps"></i><div>'+pk('pal')+'</div></div>' : '')+
-    '<i class="r-sh"></i>'+(dog ? '<i class="r-sh dg"></i>' : '')+(tm === 'eve' ? '<div class="r-long">'+dog+boy+'</div>' : '')+
-    dog+boy+'<b class="r-sw"></b><b class="r-sw"></b><b class="r-sw"></b><div class="r-grass"'+bg('grass')+'></div></div>';
+    '<i class="r-sh"></i>'+(tm === 'eve' ? '<div class="r-long">'+boy+'</div>' : '')+
+    boy+'<b class="r-sw"></b><b class="r-sw"></b><b class="r-sw"></b><div class="r-grass"'+bg('grass')+'></div></div>';
 }
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function animScene(){
