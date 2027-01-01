@@ -174,12 +174,12 @@ function animFx(){ const A = animP(); if(A.fx !== 'auto') return [A.fx, 1];
 function animTime(){ const A = animP(); if(A.tm !== 'auto') return A.tm; const h = new Date().getHours(); return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'eve' : 'night'; }
 /* ของข้างทาง (anim/park-<เวลา>-<ชื่อ>.webp) ใช้ร่วมกันทุกตัวละคร หน่วยเป็น px ของภาพต้นฉบับ 1344x560
    [ชื่อ, ตำแหน่งซ้ายบนแถบยาว PARK_W, ขอบล่าง]  PARK_W = 3 เท่าของแถบรั้ว จะได้เลื่อนด้วยความเร็วเดียวกันพอดี */
-const PARK_W = 3717, PARK_SIZE = {cat:[48,72,4], lamp:[61,300,1], bench:[158,97,1], flowers:[92,63,1]};
+const PARK_W = 3717, PARK_SIZE = {cat:[48,72,4], lamp:[61,300,1], bench:[158,97,1], flowers:[92,63,1], vend:[131,180,1]};
 /* แต่ละช่วงเวลามีของไม่เหมือนกัน: เช้ามีผู้หญิงวิ่งผ่าน เย็นมีหมา กลางคืนมีหมากับแมว (หมาและคนวิ่งผ่านอยู่ใน CAST) */
 const PARK = {
-  day:[['flowers',160,438],['bench',620,438],['lamp',1120,434],['flowers',1560,438],['flowers',1680,438],['bench',2240,438],['lamp',2760,434],['flowers',3260,438]],
+  day:[['flowers',160,438],['bench',620,438],['lamp',1120,434],['flowers',1560,438],['flowers',1680,438],['vend',2130,438],['bench',2330,438],['lamp',2760,434],['flowers',3260,438]],
   eve:[['lamp',160,434],['bench',300,438],['flowers',900,438],['lamp',1400,434],['flowers',1950,438],['lamp',2640,434],['bench',2780,438],['flowers',3300,438]],
-  night:[['lamp',120,434],['cat',560,398],['lamp',1050,434],['bench',1180,438],['lamp',1980,434],['flowers',2300,438],['cat',2620,398],['lamp',2910,434],['bench',3040,438]]
+  night:[['lamp',120,434],['cat',560,398],['lamp',1050,434],['bench',1180,438],['lamp',1980,434],['vend',2090,438],['flowers',2290,438],['cat',2620,398],['lamp',2910,434],['bench',3040,438]]
 };
 const CAST = {day:['pal'], eve:['dog'], night:['dog']};
 function runScene(){
