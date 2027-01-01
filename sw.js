@@ -1,6 +1,6 @@
 // เก็บไฟล์ของแอปไว้ในเครื่อง เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต
 // เมื่อแก้ไฟล์ของแอป ให้เปลี่ยนเลขเวอร์ชันตรงนี้ แอปจะโหลดของใหม่เอง
-const CACHE = 'levelup-v13';
+const CACHE = 'levelup-v14';
 const CAL = 'levelup-cal'; // ไฟล์ปฏิทินที่แอปเพิ่งสร้าง (ดู openIcs ใน app.js)
 const FILES = [
   "./",
@@ -9,9 +9,34 @@ const FILES = [
   "./app.css",
   "./config.js",
   "./manifest.webmanifest",
-  "./anim/boy-day.jpg",
-  "./anim/boy-eve.jpg",
-  "./anim/boy-night.jpg",
+  "./anim/boy-day-bg.webp",
+  "./anim/boy-day-tree.webp",
+  "./anim/boy-day-road.webp",
+  "./anim/boy-day-grass.webp",
+  "./anim/boy-day-run.webp",
+  "./anim/boy-eve-bg.webp",
+  "./anim/boy-eve-tree.webp",
+  "./anim/boy-eve-road.webp",
+  "./anim/boy-eve-grass.webp",
+  "./anim/boy-eve-run.webp",
+  "./anim/boy-night-bg.webp",
+  "./anim/boy-night-tree.webp",
+  "./anim/boy-night-road.webp",
+  "./anim/boy-night-grass.webp",
+  "./anim/boy-night-run.webp",
+  "./anim/park-day-bench.webp",
+  "./anim/park-day-flowers.webp",
+  "./anim/park-day-lamp.webp",
+  "./anim/park-day-pal.webp",
+  "./anim/park-day-vend.webp",
+  "./anim/park-eve-bench.webp",
+  "./anim/park-eve-flowers.webp",
+  "./anim/park-eve-lamp.webp",
+  "./anim/park-night-bench.webp",
+  "./anim/park-night-cat.webp",
+  "./anim/park-night-flowers.webp",
+  "./anim/park-night-lamp.webp",
+  "./anim/park-night-vend.webp",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -98,8 +123,6 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   // ไฟล์ .ics ที่แอปเพิ่งสร้าง: ส่งให้ Safari เหมือนไฟล์จากเว็บจริง iPhone จึงเปิดหน้า "เพิ่มทั้งหมด" ของปฏิทินให้ทันที
-  // วิดีโอแอนิเมชัน: ให้เบราว์เซอร์โหลดเอง (iPhone ขอวิดีโอเป็นช่วงๆ ซึ่งของที่เก็บไว้ในนี้ตอบให้ไม่ได้)
-  if (/\.mp4$/.test(u.pathname)) return;
   if (/\/cal\/[^/]+\.ics$/.test(u.pathname)) {
     e.respondWith(caches.open(CAL).then(c => c.match(e.request, {ignoreSearch: true})).then(r => r ||
       new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p style="font:18px sans-serif;padding:24px">ไฟล์ปฏิทินนี้หมดอายุแล้ว กลับไปที่แอปแล้วกด เพิ่มเข้าปฏิทิน อีกครั้ง</p><p style="padding:0 24px"><a href="../">กลับไปที่แอป</a></p>',
